@@ -120,7 +120,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-28.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-29.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -487,7 +487,8 @@ function acCopia(){
  try{navigator.clipboard.writeText(t).then(ok).catch(function(){acSel()})}catch(e){acSel()}}
 function acSel(){var e=document.getElementById("acmsg");if(e){e.focus();e.select();S.ac.msg="Selecione e copie o texto."}}
 function vAdmin(){
- var a=S.ac||{},h='<div class="pad"><h2>Cardápio do dia</h2>';
+ var a=S.ac||{},h='<div class="pad"><h2>Cardápio</h2>'+acTabs();
+ if(a.sub==="itens")return h+vAdItens()+'</div>';
  if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
  if(a.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.msg)+'</div>';
  if(a.carregando||!a.secoes){return h+'<p>Carregando…</p></div>'}
@@ -513,6 +514,68 @@ function vAdmin(){
  if(a.mensagem){h+='<h2>Mensagem do WhatsApp</h2><textarea id="acmsg" readonly style="width:100%;height:320px;font-size:14px">'+esc(a.mensagem)+'</textarea><button class="btn" style="display:block;width:100%;margin:8px 0" onclick="acCopia()">Copiar mensagem</button>'}
  else h+='<div class="peq">Depois de salvar, a mensagem aparece aqui para copiar.</div>';
  return h+'</div>'}
+/* ===== ADMIN: aba "Itens e preços" (mudar preço e nome, ligar/desligar, bebida nova) ===== */
+function acTabs(){var it=S.ac&&S.ac.sub==="itens";return '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(it?' sec':'')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'dia\')">Cardápio do dia</button><button class="btn'+(it?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'itens\')">Itens e preços</button></div>'}
+function acSub(x){S.ac=S.ac||{};S.ac.sub=x;if(x==="itens"&&!aiE().cats)aiCarrega();if(x==="dia"&&!S.ac.secoes)acCarrega(S.ac.data);render()}
+function aiE(){return S.ai||(S.ai={cats:null,aberta:"",msg:"",erro:"",carregando:false})}
+var AI_ERR={sem_permissao:"Sem permissão.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
+function aiCarrega(){
+ var a=aiE();a.carregando=true;a.erro="";render();
+ post("admin-itens",{token:S.token}).then(function(r){a.carregando=false;
+  if(r&&r.ok&&r.categorias)a.cats=r.categorias;else a.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir os itens.";
+  render()}).catch(function(){a.carregando=false;a.erro="Não consegui falar com o servidor.";render()})}
+function aiAbre(c){var a=aiE();a.aberta=(a.aberta===c?"":c);render()}
+function aiId(ch){return String(ch).replace(/\W/g,"_")}
+function aiAcha(ch){var r=null;(aiE().cats||[]).forEach(function(c){c.itens.forEach(function(i){if(i.chave===ch)r=i})});return r}
+function aiPost(b,ok){
+ var a=aiE();
+ post("admin-item-salvar",b).then(function(r){
+  if(r&&r.ok){ok(r);track("admin_item",{chave:b.chave})}
+  else a.erro=AI_ERR[r&&r.erro]||"Não consegui salvar. Tente de novo.";
+  render()}).catch(function(){a.erro="Não consegui salvar. Tente de novo.";render()})}
+function aiSalva(ch){
+ var a=aiE(),it=aiAcha(ch);if(!it)return;a.msg="";a.erro="";
+ var b={token:S.token,chave:ch},mudou=false,en=document.getElementById("ain_"+aiId(ch)),ep=document.getElementById("aip_"+aiId(ch));
+ if(en){var n=String(en.value||"").replace(/\s+/g," ").trim();if(!n){a.erro="O nome não pode ficar vazio.";render();return}if(n!==it.nome){b.nome=n;mudou=true}}
+ if(ep){var v=String(ep.value||"").replace(",",".").trim();if(!v||isNaN(Number(v))||Number(v)<=0){a.erro="Digite um preço válido.";render();return}if(it.preco==null||Number(v)!==Number(it.preco)){b.preco=Number(v);mudou=true}}
+ if(!mudou){a.msg="Nada mudou.";render();return}
+ aiPost(b,function(r){it.nome=r.nome;it.preco=r.preco;it.ativo=r.ativo;a.msg="✅ "+r.nome+" salvo."})}
+function aiLiga(ch,v){
+ var a=aiE();a.msg="";a.erro="";
+ aiPost({token:S.token,chave:ch,ativo:!!v},function(r){var it=aiAcha(ch);if(it){it.ativo=r.ativo;it.nome=r.nome;it.preco=r.preco}a.msg="✅ "+r.nome+(r.ativo?" ligado.":" desligado (saiu do app).")})}
+function aiNova(){
+ var a=aiE(),n=String((document.getElementById("ainn")||{}).value||"").replace(/\s+/g," ").trim(),v=String((document.getElementById("ainp")||{}).value||"").replace(",",".").trim();
+ a.msg="";a.erro="";
+ if(!n){a.erro="Escreva o nome da bebida.";render();return}
+ if(!v||isNaN(Number(v))||Number(v)<=0){a.erro="Digite um preço válido.";render();return}
+ aiPost({token:S.token,chave:"novo|BEBIDAS",nome:n,preco:Number(v)},function(r){
+  var c=(a.cats||[]).filter(function(x){return x.novo})[0];
+  if(c){var ex=c.itens.filter(function(i){return i.chave===r.chave})[0];
+   if(ex){ex.nome=r.nome;ex.preco=r.preco;ex.ativo=true}else c.itens.push({chave:r.chave,nome:r.nome,preco:r.preco,ativo:true,edita_nome:true,liga:true});
+   c.itens.sort(function(x,y){return String(x.nome).localeCompare(String(y.nome),"pt-BR",{sensitivity:"base"})});a.aberta=c.categoria}
+  a.msg="✅ "+r.nome+" cadastrada. Entra nas bebidas do app."})}
+function vAdItens(){
+ var a=aiE(),h="";
+ if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
+ if(a.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132">'+esc(a.msg)+'</div>';
+ if(a.carregando||!a.cats)return h+'<p class="peq">Carregando…</p>';
+ a.cats.forEach(function(c){
+  var ab=a.aberta===c.categoria;
+  h+='<div class="box" style="padding:0"><button class="rm" style="width:100%;text-align:left;padding:13px;font-size:15px" onclick="aiAbre(\''+c.categoria+'\')"><b>'+esc(c.titulo)+'</b> <span class="peq">('+c.itens.length+')</span> '+(ab?'▲':'▼')+'</button>';
+  if(ab){h+='<div style="padding:0 13px 10px">';
+   c.itens.forEach(function(i){
+    var id=aiId(i.chave),temPreco=i.chave.charAt(0)!=="I";
+    h+='<div style="padding:9px 0;border-top:1px solid #f0f0f0">';
+    if(i.liga)h+='<label class="ck" style="border:0;padding:0 0 6px"><input type="checkbox" '+(i.ativo?"checked":"")+' onchange="aiLiga(\''+i.chave+'\',this.checked)"> <span'+(i.ativo?'':' style="color:#999;text-decoration:line-through"')+'>'+esc(i.nome)+'</span></label>';
+    else if(!i.edita_nome)h+='<div style="padding:0 0 6px;font-size:16px"><b>'+esc(i.nome)+'</b></div>';
+    h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">';
+    if(i.edita_nome)h+='<input id="ain_'+id+'" value="'+esc(i.nome)+'" maxlength="80" style="flex:1;min-width:140px;padding:7px;font-size:15px">';
+    if(temPreco)h+='<span class="peq">R$</span><input id="aip_'+id+'" inputmode="decimal" value="'+(i.preco==null?'':esc(String(i.preco).replace(".",",")))+'" style="width:80px;padding:7px;font-size:15px">';
+    h+='<button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="aiSalva(\''+i.chave+'\')">Salvar</button></div></div>'});
+   if(c.novo)h+='<div style="padding:10px 0;border-top:1px solid #f0f0f0"><div class="peq"><b>+ Nova bebida</b></div><input id="ainn" placeholder="Nome (ex.: Suco de uva 300 ml)" maxlength="80" style="margin-top:6px;width:100%;box-sizing:border-box;padding:7px;font-size:15px"><div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="peq">R$</span><input id="ainp" inputmode="decimal" placeholder="0,00" style="width:80px;padding:7px;font-size:15px"><button class="btn sec" style="width:auto;margin:0;padding:7px 12px;font-size:14px" onclick="aiNova()">Adicionar</button></div></div>';
+   h+='</div>'}
+  h+='</div>'});
+ return h+'<div class="peq" style="margin-top:8px">Desmarcar uma bebida ou um tamanho tira do app. Item novo de buffet, saladas, tapiocas e pizza: use a aba "Cardápio do dia" (+ novo item). Nas ofertas (Boa, Fit, Econômica…) muda só o preço; o nome fica fixo porque o robô usa ele.</div>'}
 function vPedidos(){
  if(REAL&&S.token&&S.meus)return vPedidosBanco();
  var h='<header>Meus pedidos</header><div class="pad">';
