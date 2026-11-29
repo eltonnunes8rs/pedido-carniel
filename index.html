@@ -230,7 +230,7 @@ function vCart(){
  h+='<div class="linha tot"><span>Subtotal</span><span>'+brl(t.sub)+'</span></div>'+(t.pend?'<div class="peq">Mais o valor das Personalizadas, definido na pesagem.</div>':'');
  return h+'<button class="btn" onclick="ir(\'checkout\')">Fechar pedido</button><button class="btn sec" onclick="ir(\'menu\')">Adicionar mais itens</button></div>';
 }
-function talher(d){S.talh=Math.max(0,Math.min(10,(S.talh||0)+d));salvar();render()}
+function talher(d){S.talh=Math.max(0,Math.min(20,(S.talh||0)+d));salvar();render()}
 function cartQtd(k,d){S.cart[k].qtd+=d;if(S.cart[k].qtd<1)S.cart.splice(k,1);renum();render()}
 function addBebida(id){var b=grupoDe("bebidas").itens.filter(function(x){return String(x.id)===String(id)})[0];var ex=S.cart.filter(function(l){return l.nome===b.nome&&!l.obs})[0];if(ex)ex.qtd++;else S.cart.push({ref:b.ref,nome:b.nome,preco:b.preco,qtd:1,obs:"",marcados:[]});track("item_add",{nome:b.nome});render()}
 
@@ -250,7 +250,7 @@ function vCheckout(){
   '<input placeholder="APELIDO — OPCIONAL (NÃO É ENDEREÇO) — só para você salvar, ex.: casa, firma" value="'+esc(S.end.apelido)+'" oninput="S.end.apelido=this.value;salvar()">';
  }
  if(REAL&&!nomeOk(S.nome)){if(!S.nomeDig&&S.nome)S.nomeDig=S.nome+" ";h+='<h2>Seu nome e sobrenome</h2><input placeholder="Nome e sobrenome (sai na comanda)" value="'+esc(S.nomeDig)+'" oninput="S.nomeDig=this.value"><div class="peq" style="margin-top:4px">'+(S.nome?'Falta o sobrenome. ':'')+'O nome completo sai na comanda da cozinha.</div>'}
- h+='<h2>Talheres</h2><select onchange="S.talh=Number(this.value);salvar();render()">'+[0,1,2,3,4,5,6,7,8,9,10].map(function(n){return '<option value="'+n+'" '+(S.talh===n?"selected":"")+'>'+(n===0?"Não preciso de talheres":n+(n===1?" talher":" talheres")+" (+ "+brl(n*PRECO_TALHER)+")")+'</option>'}).join("")+'</select>';
+ h+='<h2>Talheres</h2><select onchange="S.talh=Number(this.value);salvar();render()">'+[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(function(n){return '<option value="'+n+'" '+(S.talh===n?"selected":"")+'>'+(n===0?"Não preciso de talheres":n+(n===1?" talher":" talheres")+" (+ "+brl(n*PRECO_TALHER)+")")+'</option>'}).join("")+'</select>';
  h+=S.convenio?'<h2>Pagamento</h2><div class="peq">Seu pedido fica na conta do convênio.</div>':'<h2>Pagamento (na entrega/retirada)</h2>';
  (S.convenio?["Convênio"]:["Pix","Cartão","Dinheiro"]).forEach(function(p){h+='<label class="ck"><input type="radio" name="pag" '+(S.pag===p?"checked":"")+' onchange="S.pag=\''+p+'\';render()"> '+p+'</label>'});
  if(S.pag==="Dinheiro")h+='<input placeholder="Troco para quanto? (opcional)" value="'+esc(S.troco)+'" oninput="S.troco=this.value;salvar()">';
