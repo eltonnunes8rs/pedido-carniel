@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.9";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.10";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -625,7 +625,7 @@ function render(){
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito."};
+var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -649,6 +649,7 @@ function gerIr(t,modo){
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.busca="";gerClientes("")}
  else if(t==="relatorios")gerRel(g.dias);
+ else if(t==="config")gerConfig();
  render();window.scrollTo(0,0)}
 function gerTempo(sil){gerPost("gerencial-tempo-real",{},function(r){gerE().tr=r},sil)}
 function gerPedidos(d){var g=gerE();g.pdData=d||"";gerPost("gerencial-pedidos-dia",{data:g.pdData},function(r){g.pd=r;g.pdData=r.data||g.pdData})}
@@ -712,10 +713,11 @@ var GER_ICO={
  pedidos:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  clientes:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c3 .2 5 2.4 5 5.8"/>',
  acerto:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="15" r="1"/>',
+ config:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
  relatorios:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'};
 function gerIco(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:#f6eaec;margin-bottom:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b2832" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(GER_ICO[n]||"")+'</svg></span>'}
 function vGerMenu(){
- var it=[["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"]];
+ var it=[["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
  var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
  it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:16px 8px 14px;border:1px solid #e3d5d8;border-radius:14px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold;box-shadow:0 1px 2px rgba(107,40,50,.08)">'+gerIco(x[0])+'<div>'+x[1]+'</div></button>'});
  h+='</div>';
@@ -831,6 +833,36 @@ function vGerRel(){
  if((r.top_itens||[]).length){h+='<div class="box"><b>Mais pedidos no app</b>';r.top_itens.forEach(function(i){h+='<div class="linha"><span>'+esc(i.item)+'</span><b>'+Math.round(Number(i.qtd))+'</b></div>'});h+='</div>'}
  return h+'</div>'}
 
+
+/* ===== Configurações (só admin): liga/desliga e valores. Cada mudança avisa o grupo da equipe ===== */
+function gerConfig(){gerPost("gerencial-config-ler",{},function(r){gerE().cfg=r.itens||{}})}
+function gerCfgSalva(k,v){var g=gerE();g.msg="";
+ gerPost("gerencial-config-salvar",{chave:k,valor:v},function(r){g.cfg=g.cfg||{};g.cfg[k]=r.valor;g.msg=r.mudou?"Salvo: "+r.rotulo+". A equipe foi avisada no grupo.":"Sem mudança."},true)}
+function gerCfgSw(k,l,dica){var c=gerE().cfg||{},on=String(c[k]||"").toUpperCase()==="SIM";
+ return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><button onclick="gerCfgSalva(\''+k+'\',\''+(on?"NAO":"SIM")+'\')" aria-pressed="'+on+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(on?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(on?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>'}
+function gerCfgOp(k,l,ops,dica){var c=gerE().cfg||{},a=String(c[k]||"").toUpperCase(),h='<div style="padding:8px 0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'<div style="margin-top:6px">';
+ ops.forEach(function(o){h+='<button class="btn'+(a===o[0]?'':' sec')+'" style="display:inline-block;width:auto;margin:0 6px 6px 0;padding:6px 12px;font-size:14px" onclick="gerCfgSalva(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>'});
+ return h+'</div></div>'}
+function gerCfgIn(k,l,tipo,suf){var c=gerE().cfg||{},v=c[k]==null?"":c[k];
+ return '<div class="linha" style="align-items:center;padding:6px 0"><span style="flex:1"><b>'+l+'</b></span><input '+(tipo==="time"?'type="time"':'type="text" inputmode="decimal"')+' value="'+esc(v)+'" style="width:96px;text-align:center" onchange="gerCfgSalva(\''+k+'\',this.value)">'+(suf?'<span class="peq" style="margin-left:6px">'+suf+'</span>':'')+'</div>'}
+function vGerConfig(){
+ var g=gerE(),h='<div class="pad">'+gerVoltar()+'<h2>Configurações</h2>'+gerAviso();
+ if(!g.cfg)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ h+='<div class="box"><b>Robô no WhatsApp</b>';
+ h+=gerCfgOp("bot_modo","Quem o robô atende",[["NENHUM","Só equipe e admin"],["LISTA","Lista liberada"],["TODOS","Todos"]],"Equipe e admin sempre falam com o robô.");
+ h+=gerCfgOp("bot_pedido_modo","Pedido pelo WhatsApp",[["LIVRE","Robô monta o pedido"],["SITE","Manda o link do app"]]);
+ h+='</div><div class="box"><b>Lembretes e fixos</b>';
+ h+=gerCfgSw("lembrete_pedido_ativo","Lembrete de pedido","Avisa o cliente que deixou o pedido parado.");
+ h+=gerCfgIn("lembrete_pedido_min","Lembrar após","num","min");
+ h+=gerCfgIn("lembrete2_min","Segundo lembrete após","num","min");
+ h+=gerCfgSw("fixos_segurar","Segurar pedidos fixos","Os fixos esperam a sua liberação.");
+ h+=gerCfgIn("fixos_lembrete_min","Lembrete dos fixos","num","min");
+ h+='</div><div class="box"><b>Horários</b>';
+ h+=gerCfgIn("horario_abre","Abre às","time")+gerCfgIn("horario_fecha","Fecha às","time")+gerCfgIn("entrega_ate","Entrega até","time")+gerCfgIn("pizza_entrega_a_partir","Entrega de pizza a partir de","time");
+ h+='</div><div class="box"><b>Valores</b>';
+ h+=gerCfgIn("taxa_entrega","Taxa de entrega","num","R$")+gerCfgIn("preco_talher","Preço do talher","num","R$");
+ return h+'</div></div>'}
+
 function vAdmin(){
  var g=gerE(),t=g.tela;
  if(t==="menu")return vGerMenu();
@@ -839,6 +871,7 @@ function vAdmin(){
  if(t==="pedidos")return vGerPedidos();
  if(t==="clientes")return vGerClientes();
  if(t==="relatorios")return vGerRel();
+ if(t==="config")return vGerConfig();
  return vGerMenu()}
 /* ===== Cardápio real (n8n -> Postgres). Se falhar, mostra a tela "chame o restaurante no WhatsApp" ===== */
 function aplicaApi(d){
