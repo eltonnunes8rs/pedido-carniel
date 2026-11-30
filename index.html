@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -697,7 +697,7 @@ function gerAviso(){var g=gerE(),h="";
  if(g.erro)h+='<div class="aviso" style="margin-bottom:8px">'+esc(g.erro)+'</div>';
  if(g.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132;margin-bottom:8px">'+esc(g.msg)+'</div>';
  return h}
-function gerNum(n,rot,cor){return '<div style="flex:1;min-width:70px;text-align:center;padding:10px 4px;border:1px solid #ddd;border-radius:10px"><div style="font-size:26px;font-weight:bold;color:'+(cor||"#6b2832")+'">'+esc(String(n))+'</div><div class="peq">'+esc(rot)+'</div></div>'}
+function gerNum(n,rot,cor){var t=String(n),fs=t.length>9?15:t.length>6?18:t.length>4?22:26;return '<div style="flex:1 1 110px;min-width:0;text-align:center;padding:10px 4px;border:1px solid #ddd;border-radius:10px;overflow:hidden"><div style="font-size:'+fs+'px;font-weight:bold;white-space:nowrap;color:'+(cor||"#6b2832")+'">'+esc(t)+'</div><div class="peq">'+esc(rot)+'</div></div>'}
 
 var GER_ICO={
  cardapio:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/>',
