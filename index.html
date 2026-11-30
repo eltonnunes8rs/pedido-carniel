@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -522,7 +522,7 @@ function vAdCard(){
 function acTabs(){var it=S.ac&&S.ac.sub==="itens";return '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(it?' sec':'')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'dia\')">Cardápio do dia</button><button class="btn'+(it?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'itens\')">Itens e preços</button></div>'}
 function acSub(x){S.ac=S.ac||{};S.ac.sub=x;if(x==="itens"&&!aiE().cats)aiCarrega();if(x==="dia"&&!S.ac.secoes)acCarrega(S.ac.data);render()}
 function aiE(){return S.ai||(S.ai={cats:null,aberta:"",msg:"",erro:"",carregando:false})}
-var AI_ERR={sem_permissao:"Sem permissão.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
+var AI_ERR={sem_permissao:"Sua sessão do Gerencial venceu (vale 7 dias). Toque em Sair e entre de novo.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
 function aiCarrega(){
  var a=aiE();a.carregando=true;a.erro="";render();
  post("admin-itens",{token:S.token}).then(function(r){a.carregando=false;
@@ -712,7 +712,18 @@ function vGerMenu(){
  var it=[["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"]];
  var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
  it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:16px 8px 14px;border:1px solid #e3d5d8;border-radius:14px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold;box-shadow:0 1px 2px rgba(107,40,50,.08)">'+gerIco(x[0])+'<div>'+x[1]+'</div></button>'});
- return h+'</div></div>'}
+ h+='</div>';
+ var g=gerE();
+ if(g.erro||g.msg)h+='<div style="margin-top:12px">'+gerAviso()+'</div>';
+ if(g.confSair)h+='<div class="box" style="margin-top:12px"><b>Sair de todos os aparelhos?</b><div class="peq" style="margin:6px 0 10px">Você terá que entrar de novo, com o código do WhatsApp, em cada celular ou computador.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="gerSairTodos()">Sim, sair de todos</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="gerCancelaSair()">Cancelar</button></div></div>';
+ else h+='<button class="rm" style="margin-top:14px;font-size:14px;padding:8px 0;color:#6b2832" onclick="gerPedeSair()">Sair de todos os aparelhos</button>';
+ return h+'</div>'}
+function gerPedeSair(){var g=gerE();g.confSair=true;g.erro="";g.msg="";render()}
+function gerCancelaSair(){gerE().confSair=false;render()}
+function gerSairTodos(){var g=gerE();g.confSair=false;
+ post("gerencial-sair-todos",{token:S.token}).then(function(r){
+  if(r&&r.ok){sair()}else{g.erro=GER_ERR[r&&r.erro]||"Não consegui sair dos outros aparelhos.";render()}
+ }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
 
 function vGerTempo(){
  var g=gerE(),r=g.tr,h='<div class="pad">'+gerVoltar()+'<h2>Tempo real</h2>'+gerAviso();
