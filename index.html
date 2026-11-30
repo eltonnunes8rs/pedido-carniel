@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -196,7 +196,7 @@ function vSheet(){
  }
  if(s.opcoes){h+='<div class="peq">Escolha:</div>';s.opcoes.forEach(function(o){h+='<label class="ck"><input type="radio" name="esc" '+(s.esc===o?'checked':'')+' onchange="S.sheet.esc=\''+o+'\'"> '+o+'</label>'})}
  if(!s.pers)h+='<div class="qty"><button onclick="mudaQtd(-1)">−</button><span>'+s.qtd+'</span><button onclick="mudaQtd(1)">+</button></div>';
- h+='<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value;salvar()">'+esc(s.obs)+'</textarea>';
+ h+='<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value;salvar()">'+esc(s.obs)+'</textarea>'+'<div class="peq" style="margin-top:4px">Alterações na composição do pedido decorrentes da observação podem gerar atualização do valor.</div>';
  var sub=s.item.preco==null?"valor na pesagem":brl(s.item.preco*s.qtd);
  h+='<button class="btn" onclick="inserir()">'+(s.edit!=null?'Salvar alterações':'Inserir no carrinho — '+sub)+'</button><button class="btn sec" onclick="S.sheet=null;render()">Cancelar</button></div></div>';
  return h;
