@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.9";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -630,9 +630,13 @@ function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:nul
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
 function gerJunta(a,b){var o={};for(var k in a)o[k]=a[k];for(var j in b)o[j]=b[j];return o}
+function gerExpirou(r){
+ if(!(r&&r.erro==="sem_permissao"&&S.token))return false;
+ sair();ir("menu");alert("Sua sessão do Gerencial venceu (ela vale 7 dias). Entre de novo com o código do WhatsApp.");return true}
 function gerPost(p,b,ok,sil){
  var g=gerE();if(!sil){g.carr=true;render()}
  post(p,gerJunta({token:S.token},b)).then(function(r){g.carr=false;
+  if(gerExpirou(r))return;
   if(r&&r.ok){g.erro="";ok(r)}else g.erro=GER_ERR[r&&r.erro]||"Não consegui carregar.";
   render()}).catch(function(){g.carr=false;g.erro="Não consegui falar com o servidor.";render()})}
 function gerData(iso){return iso?String(iso).slice(0,10).split("-").reverse().join("/"):""}
@@ -666,6 +670,7 @@ function gerRegistra(){
  (g.cli.pedidos||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])ids.push(p.id)});
  if(!ids.length)return;g.conf=false;
  post("gerencial-acerto",{token:S.token,cliente_id:cid,pedidos:ids,forma:g.forma,obs:g.obs||""}).then(function(r){
+  if(gerExpirou(r))return;
   if(r&&r.ok){g.obs="";track("gerencial_acerto",{qtd:r.qtd});gerAbreCli(cid);g.msg="✅ Acerto de "+brl(Number(r.valor))+" registrado ("+r.qtd+(r.qtd===1?" pedido":" pedidos")+")."}
   else{g.erro=GER_ERR[r&&r.erro]||"Não consegui registrar. Nada foi alterado.";if(r&&r.erro==="pedido_mudou")gerAbreCli(cid,g.erro);else render()}
  }).catch(function(){g.erro="Não consegui falar com o servidor. Confira antes de tentar de novo.";render()})}
@@ -674,6 +679,7 @@ function gerCancelaDesfaz(){gerE().confDes=0;render()}
 function gerDesfaz(id){
  var g=gerE(),cid=g.cli&&g.cli.cliente&&g.cli.cliente.id;g.confDes=0;
  post("gerencial-acerto-desfazer",{token:S.token,acerto_id:id}).then(function(r){
+  if(gerExpirou(r))return;
   if(r&&r.ok){gerAbreCli(cid);g.msg="Acerto desfeito: os pedidos voltaram para em aberto."}
   else{g.erro=GER_ERR[r&&r.erro]||"Não consegui desfazer.";render()}
  }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
@@ -722,6 +728,7 @@ function gerPedeSair(){var g=gerE();g.confSair=true;g.erro="";g.msg="";render()}
 function gerCancelaSair(){gerE().confSair=false;render()}
 function gerSairTodos(){var g=gerE();g.confSair=false;
  post("gerencial-sair-todos",{token:S.token}).then(function(r){
+  if(gerExpirou(r))return;
   if(r&&r.ok){sair()}else{g.erro=GER_ERR[r&&r.erro]||"Não consegui sair dos outros aparelhos.";render()}
  }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
 
