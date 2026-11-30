@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -169,9 +169,12 @@ function vHome(){
  return h+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
 }
 function escolherModo(m){S.modo=m;track("modo",{modo:m});ir("menu")}
+/* Aba do cardápio: ao trocar, a lista começa no topo do grupo e a aba escolhida fica centralizada na barra */
+function centraAba(){var t=document.querySelector(".tabs");if(!t)return;var on=t.querySelector("button.on");if(!on)return;t.scrollLeft=Math.max(0,on.offsetLeft-(t.clientWidth-on.offsetWidth)/2)}
+function trocaGrupo(id){S.grupo=id;render();window.scrollTo(0,0)}
 function vMenu(){
  var h='<header>Cardápio de hoje<small>'+(S.modo||'')+'</small></header><div class="tabs">';
- GRUPOS.forEach(function(g){h+='<button class="'+(g.id===S.grupo?"on":"")+'" onclick="S.grupo=\''+g.id+'\';render()">'+esc(g.nome)+'</button>'});
+ GRUPOS.forEach(function(g){h+='<button class="'+(g.id===S.grupo?"on":"")+'" onclick="trocaGrupo(\''+g.id+'\')">'+esc(g.nome)+'</button>'});
  h+='</div>';
  if(grupoDe(S.grupo).tipo==="pers")h+='<div class="aviso" style="background:#e8f1ff;color:#0b4ea2">Monte a sua marmita marcando os itens. O valor é definido na pesagem. Quer outra diferente? Monte de novo e insira outra Personalizada.</div>';
  if(grupoDe(S.grupo).aviso)h+='<div class="aviso" style="background:#e8f1ff;color:#0b4ea2">'+esc(grupoDe(S.grupo).aviso)+'</div>';
@@ -617,7 +620,7 @@ function render(){
  var q=S.cart.reduce(function(a,l){return a+l.qtd},0);
  if(v==="menu"&&q>0&&!S.sheet){var tb=totais(S.cart,0);tb.sub+=valTalh();h+='<div class="barra" onclick="ir(\'checkout\')"><span>🛒 '+q+(q===1?" item":" itens")+'</span><b>Fechar pedido</b><span>'+brl(tb.sub)+(tb.pend?'<small>+ pesagem</small>':'')+'</span></div>'}
  if(S.sheet)h+=vSheet();
- $("#app").innerHTML=h;
+ $("#app").innerHTML=h;centraAba();
  var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Cardápio"]);
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
