@@ -110,18 +110,18 @@ function combinar(){return S.modo==="Entrega"&&S.end.bairro===COMBINAR}
 function taxaAtual(){if(S.modo!=="Entrega"||S.end.bairro===COMBINAR)return 0;var b=BAIRROS.filter(function(x){return x.n===S.end.bairro})[0];return b?b.t:0}
 function telFmt(t){var d=String(t||"").replace(/\D/g,"");if(d.length>=12&&d.indexOf("55")===0)d=d.slice(2);if(d.length===11)return"("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);if(d.length===10)return"("+d.slice(0,2)+") "+d.slice(2,6)+"-"+d.slice(6);return String(t||"")}
 function nomeOk(n){var w=String(n||"").trim().split(/\s+/).filter(Boolean);return w.length>=2&&w[0].length>=2&&w[w.length-1].length>=2}
-function sair(){S.convenio=false;S.admin=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
+function sair(){gerPara();S.ger=null;S.convenio=false;S.admin=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
 function ir(v){
  if(v==="checkout"&&S.view!=="checkout")track("fechar",{itens:S.cart.length});
  S.view=v;
  if(v==="pedidos")carregaMeus();
- if(v==="admin"&&S.admin&&!(S.ac&&S.ac.secoes))acCarrega(S.ac&&S.ac.data);
+ if(v==="admin"&&S.admin){gerPara();var gg=gerE();gg.tela="menu";gg.msg="";gg.erro=""}
  if(v==="checkout"){carregaEnderecos();preEnviaCodigo()}
  render();window.scrollTo(0,0)}
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-11-30.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -490,7 +490,7 @@ function acCopia(){
  function ok(){S.ac.msg="📋 Mensagem copiada. Cole no grupo do WhatsApp.";render()}
  try{navigator.clipboard.writeText(t).then(ok).catch(function(){acSel()})}catch(e){acSel()}}
 function acSel(){var e=document.getElementById("acmsg");if(e){e.focus();e.select();S.ac.msg="Selecione e copie o texto."}}
-function vAdmin(){
+function vAdCard(){
  var a=S.ac||{},h='<div class="pad"><h2>Cardápio</h2>'+acTabs();
  if(a.sub==="itens")return h+vAdItens()+'</div>';
  if(a.erro)h+='<div class="aviso">'+esc(a.erro)+'</div>';
@@ -621,9 +621,198 @@ function render(){
  if(v==="menu"&&q>0&&!S.sheet){var tb=totais(S.cart,0);tb.sub+=valTalh();h+='<div class="barra" onclick="ir(\'checkout\')"><span>🛒 '+q+(q===1?" item":" itens")+'</span><b>Fechar pedido</b><span>'+brl(tb.sub)+(tb.pend?'<small>+ pesagem</small>':'')+'</span></div>'}
  if(S.sheet)h+=vSheet();
  $("#app").innerHTML=h;centraAba();
- var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Cardápio"]);
+ var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
+/* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
+var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito."};
+function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
+var gerTimer=null;
+function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
+function gerJunta(a,b){var o={};for(var k in a)o[k]=a[k];for(var j in b)o[j]=b[j];return o}
+function gerPost(p,b,ok,sil){
+ var g=gerE();if(!sil){g.carr=true;render()}
+ post(p,gerJunta({token:S.token},b)).then(function(r){g.carr=false;
+  if(r&&r.ok){g.erro="";ok(r)}else g.erro=GER_ERR[r&&r.erro]||"Não consegui carregar.";
+  render()}).catch(function(){g.carr=false;g.erro="Não consegui falar com o servidor.";render()})}
+function gerData(iso){return iso?String(iso).slice(0,10).split("-").reverse().join("/"):""}
+function gerTel(d){d=String(d||"").replace(/\D/g,"");if(d.indexOf("55")===0&&d.length>=12)d=d.slice(2);if(d.length<10)return d;var n=d.slice(2);return "("+d.slice(0,2)+") "+n.slice(0,n.length-4)+"-"+n.slice(-4)}
+function gerIr(t,modo){
+ var g=gerE();g.msg="";g.erro="";g.tela=t;gerPara();
+ if(t==="cardapio")acSub("dia");
+ else if(t==="itens")acSub("itens");
+ else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
+ else if(t==="pedidos")gerPedidos(g.pdData);
+ else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.busca="";gerClientes("")}
+ else if(t==="relatorios")gerRel(g.dias);
+ render();window.scrollTo(0,0)}
+function gerTempo(sil){gerPost("gerencial-tempo-real",{},function(r){gerE().tr=r},sil)}
+function gerPedidos(d){var g=gerE();g.pdData=d||"";gerPost("gerencial-pedidos-dia",{data:g.pdData},function(r){g.pd=r;g.pdData=r.data||g.pdData})}
+function gerFiltro(f){gerE().pdF=f;render()}
+function gerClientes(b){var g=gerE();g.busca=b||"";gerPost("gerencial-clientes",{busca:g.busca},function(r){g.cl=r})}
+function gerBusca(){var e=document.getElementById("gbusca");gerClientes(e?e.value:"")}
+function gerAbreCli(id,aviso){
+ var g=gerE();g.msg="";g.conf=false;g.confDes=0;g.tela="clientes";g.sel={};
+ gerPost("gerencial-cliente",{cliente_id:id},function(r){g.cli=r;g.sel={};(r.pedidos||[]).forEach(function(p){if(p.aberto)g.sel[p.id]=true});if(aviso)g.erro=aviso;window.scrollTo(0,0)})}
+function gerFechaCli(){var g=gerE();g.cli=null;g.conf=false;g.confDes=0;g.msg="";if(!g.cl)gerClientes("");else render()}
+function gerSel(id,v){var g=gerE();g.sel[id]=!!v;g.conf=false;var e=document.getElementById("gat");if(e)e.textContent=brl(gerAcertoTotal());var b=document.getElementById("gbtn");if(b)b.disabled=gerAcertoQtd()===0}
+function gerAcertoTotal(){var g=gerE(),t=0;((g.cli&&g.cli.pedidos)||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])t+=Number(p.valor)});return t}
+function gerAcertoQtd(){var g=gerE(),n=0;((g.cli&&g.cli.pedidos)||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])n++});return n}
+function gerForma(v){gerE().forma=v;gerE().conf=false}
+function gerPedeBaixa(){var g=gerE();var eo=document.getElementById("gobs");if(eo)g.obs=eo.value;if(gerAcertoQtd()===0)return;g.conf=true;render()}
+function gerCancelaBaixa(){gerE().conf=false;render()}
+function gerRegistra(){
+ var g=gerE(),ids=[],cid=g.cli&&g.cli.cliente&&g.cli.cliente.id;if(!cid)return;
+ (g.cli.pedidos||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])ids.push(p.id)});
+ if(!ids.length)return;g.conf=false;
+ post("gerencial-acerto",{token:S.token,cliente_id:cid,pedidos:ids,forma:g.forma,obs:g.obs||""}).then(function(r){
+  if(r&&r.ok){g.obs="";track("gerencial_acerto",{qtd:r.qtd});gerAbreCli(cid);g.msg="✅ Acerto de "+brl(Number(r.valor))+" registrado ("+r.qtd+(r.qtd===1?" pedido":" pedidos")+")."}
+  else{g.erro=GER_ERR[r&&r.erro]||"Não consegui registrar. Nada foi alterado.";if(r&&r.erro==="pedido_mudou")gerAbreCli(cid,g.erro);else render()}
+ }).catch(function(){g.erro="Não consegui falar com o servidor. Confira antes de tentar de novo.";render()})}
+function gerPedeDesfaz(id){var g=gerE();g.confDes=id;render()}
+function gerCancelaDesfaz(){gerE().confDes=0;render()}
+function gerDesfaz(id){
+ var g=gerE(),cid=g.cli&&g.cli.cliente&&g.cli.cliente.id;g.confDes=0;
+ post("gerencial-acerto-desfazer",{token:S.token,acerto_id:id}).then(function(r){
+  if(r&&r.ok){gerAbreCli(cid);g.msg="Acerto desfeito: os pedidos voltaram para em aberto."}
+  else{g.erro=GER_ERR[r&&r.erro]||"Não consegui desfazer.";render()}
+ }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
+function gerRel(n){var g=gerE();g.dias=Number(n)||14;gerPost("gerencial-relatorio",{dias:g.dias},function(r){g.rel=r})}
+
+/* gráfico de barras empilhadas simples (sem biblioteca) */
+function gerBarras(linhas,series,rot){
+ var mx=1;linhas.forEach(function(l){var s=0;series.forEach(function(k){s+=Number(l[k.k]||0)});if(s>mx)mx=s});
+ var h='<div style="display:flex;align-items:flex-end;gap:3px;height:128px;margin:8px 0 2px">';
+ linhas.forEach(function(l){var s=0,seg="";
+  series.forEach(function(k){var v=Number(l[k.k]||0);s+=v;if(v)seg+='<div title="'+esc(k.n)+': '+v+'" style="height:'+Math.max(2,Math.round(v/mx*100))+'px;background:'+k.c+'"></div>'});
+  h+='<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end"><div style="text-align:center;font-size:10px;color:#555;height:14px">'+(s?esc(String(Math.round(s*100)/100)):"")+'</div>'+seg+'</div>'});
+ h+='</div><div style="display:flex;gap:3px">';
+ linhas.forEach(function(l){h+='<div style="flex:1;min-width:0;text-align:center;font-size:10px;color:#777;overflow:hidden">'+esc(rot(l))+'</div>'});
+ h+='</div><div style="margin-top:6px">';
+ series.forEach(function(k){h+='<span style="display:inline-block;margin-right:10px;font-size:12px"><span style="display:inline-block;width:10px;height:10px;background:'+k.c+';margin-right:4px"></span>'+esc(k.n)+'</span>'});
+ return h+'</div>'}
+
+function gerVoltar(txt){return '<button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerIr(\'menu\')">‹ '+(txt||"Gerencial")+'</button>'}
+function gerAviso(){var g=gerE(),h="";
+ if(g.erro)h+='<div class="aviso" style="margin-bottom:8px">'+esc(g.erro)+'</div>';
+ if(g.msg)h+='<div class="aviso" style="background:#d1e7dd;color:#0f5132;margin-bottom:8px">'+esc(g.msg)+'</div>';
+ return h}
+function gerNum(n,rot,cor){return '<div style="flex:1;min-width:70px;text-align:center;padding:10px 4px;border:1px solid #ddd;border-radius:10px"><div style="font-size:26px;font-weight:bold;color:'+(cor||"#6b2832")+'">'+esc(String(n))+'</div><div class="peq">'+esc(rot)+'</div></div>'}
+
+function vGerMenu(){
+ var it=[["cardapio","📋","Cardápio do dia"],["itens","💲","Itens e preços"],["tempo","📊","Tempo real"],["pedidos","🧾","Pedidos do dia"],["clientes","👥","Clientes"],["acerto","💰","Acerto"],["relatorios","📈","Relatórios"]];
+ var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
+ it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:18px 8px;border:1px solid #ddd;border-radius:12px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold"><div style="font-size:30px">'+x[1]+'</div>'+x[2]+'</button>'});
+ return h+'</div></div>'}
+
+function vGerTempo(){
+ var g=gerE(),r=g.tr,h='<div class="pad">'+gerVoltar()+'<h2>Tempo real</h2>'+gerAviso();
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ h+='<div class="peq" style="margin-bottom:8px">'+gerData(r.data)+' · atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 30 s</div>';
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+gerNum(r.total,"pedidos hoje")+gerNum(r.app,"pelo app","#0a7a3d")+gerNum(r.gerente,"pelo gerente","#0b4ea2")+gerNum(r.fixos,"fixos","#b36b00")+'</div>';
+ h+='<div class="box"><div class="linha"><span>Vendido pelo app</span><b>'+brl(Number(r.valor_app))+'</b></div><div class="linha"><span>Entrega / Retirada (app)</span><b>'+r.entrega+' / '+r.retirada+'</b></div>';
+ var pg=r.pagamento||{},ks=Object.keys(pg);if(ks.length){h+='<div style="margin-top:6px">';ks.forEach(function(k){h+='<span class="chip">'+esc(k)+': '+pg[k]+'</span>'});h+='</div>'}
+ if(r.cancelados)h+='<div class="peq" style="margin-top:6px">Cancelados hoje: '+r.cancelados+'</div>';
+ h+='</div>';
+ h+='<div class="box"><b>Impressoras</b>';
+ (r.impressoras||[]).forEach(function(i){var ok=i.seg!=null&&i.seg<=60;var nome=i.destino==="cozinha"?"Cozinha":"Gerente";
+  h+='<div class="linha"><span>'+nome+'</span><b style="color:'+(ok?"#0a7a3d":"#b02a37")+'">'+(i.seg==null?"sem sinal":(ok?"ligada":"parada há "+Math.floor(i.seg/60)+" min"))+'</b></div>'});
+ h+='<div class="linha"><span>Comandas sem imprimir</span><b style="color:'+(r.sem_imprimir?"#b02a37":"#0a7a3d")+'">'+r.sem_imprimir+'</b></div></div>';
+ h+='<div class="box"><b>Atendimento (aviso do dia)</b><div class="linha"><span>Receberam o aviso</span><b>'+r.avisados+'</b></div><div class="linha"><span>Pediram atendente</span><b>'+r.atendente_pediu+'</b></div></div>';
+ h+='<div class="box"><b>Pedidos por hora</b>'+gerBarras((r.por_hora||[]).map(function(x){return gerJunta(x,{})}),[{k:"app",n:"App",c:"#0a7a3d"},{k:"gerente",n:"Gerente",c:"#0b4ea2"},{k:"fixos",n:"Fixos",c:"#f0a030"}],function(l){return l.h+"h"})+'</div>';
+ return h+'</div>'}
+
+function vGerPedidos(){
+ var g=gerE(),r=g.pd,h='<div class="pad">'+gerVoltar()+'<h2>Pedidos do dia</h2>'+gerAviso();
+ h+='<input type="date" value="'+esc(g.pdData||"")+'" onchange="gerPedidos(this.value)">';
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ var f=g.pdF,L=(r.pedidos||[]).filter(function(p){return f==="todos"||(f==="app"&&p.origem==="APP")||(f==="gerente"&&(p.origem==="LOTE"||p.origem==="ADMIN"))||(f==="fixos"&&p.origem==="FIXO")});
+ h+='<div style="margin:6px 0">';
+ [["todos","Todos"],["app","App"],["gerente","Gerente"],["fixos","Fixos"]].forEach(function(x){h+='<button class="btn'+(f===x[0]?'':' sec')+'" style="display:inline-block;width:auto;margin:0 6px 6px 0;padding:6px 12px;font-size:14px" onclick="gerFiltro(\''+x[0]+'\')">'+x[1]+'</button>'});
+ h+='</div><div class="peq">'+L.length+(L.length===1?" pedido":" pedidos")+' em '+gerData(r.data)+'</div>';
+ L.forEach(function(p){
+  var cor=p.origem==="APP"?"#0a7a3d":p.origem==="FIXO"?"#b36b00":"#0b4ea2";
+  h+='<div class="box" style="margin:8px 0;padding:10px'+(p.status==="CANCELADO"?';opacity:.55':'')+'"'+(p.cliente_id?' onclick="gerAbreCli('+p.cliente_id+')"':'')+'>';
+  h+='<div class="linha" style="padding:0"><span><b>#'+(p.n==null?"-":p.n)+'</b> · '+esc(p.hora)+' · <span style="color:'+cor+'">'+esc(p.origem||"")+'</span></span><b>'+(Number(p.valor)>0?brl(Number(p.valor)):"")+'</b></div>';
+  h+='<div style="font-size:15px">'+esc(p.cliente)+(p.status==="CANCELADO"?' <span class="chip" style="background:#f8d7da;color:#842029">cancelado</span>':'')+'</div>';
+  if(p.itens)h+='<div class="peq">'+esc(p.itens)+'</div>';
+  if(p.obs)h+='<div class="peq">Obs: '+esc(p.obs)+'</div>';
+  h+='<div style="margin-top:4px">';
+  if(p.forma)h+='<span class="chip">'+esc(p.forma)+'</span>';
+  if(p.entrega)h+='<span class="chip">'+esc(p.entrega)+'</span>';
+  if(p.pago)h+='<span class="chip ok">pago</span>';
+  if(p.status==="FINALIZADO"&&p.impressao&&p.impressao!=="IMPRESSO")h+='<span class="chip" style="background:#f8d7da;color:#842029">não imprimiu</span>';
+  h+='</div></div>'});
+ return h+'</div>'}
+
+function vGerClientes(){
+ var g=gerE();
+ if(g.cli)return vGerCliente();
+ var r=g.cl,ac=g.modo==="acerto",h='<div class="pad">'+gerVoltar()+'<h2>'+(ac?"Acerto":"Clientes")+'</h2>'+gerAviso();
+ h+='<div style="display:flex;gap:6px"><input id="gbusca" placeholder="Nome ou telefone" value="'+esc(g.busca||"")+'" onkeydown="if(event.key===\'Enter\')gerBusca()"><button class="btn" style="width:auto;margin:6px 0;padding:10px 16px;font-size:15px" onclick="gerBusca()">Buscar</button></div>';
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ if(r.devedores)h+='<div class="box" style="background:#fff8e6"><b>Em aberto no convênio: '+brl(Number(r.total_aberto))+'</b><div class="peq">'+r.qtd_devedores+(r.qtd_devedores===1?" cliente":" clientes")+' · toque num cliente para ver o histórico e dar baixa</div></div>';
+ else h+='<div class="peq">'+(r.clientes||[]).length+' resultado(s)</div>';
+ (r.clientes||[]).forEach(function(c){
+  h+='<div class="box" style="margin:8px 0;padding:10px" onclick="gerAbreCli('+c.id+')"><div class="linha" style="padding:0"><b>'+esc(c.nome)+'</b>'+(c.aberto_v>0?'<b style="color:#b02a37">'+brl(Number(c.aberto_v))+'</b>':'<span class="peq">sem pendência</span>')+'</div>'
+   +'<div class="peq">'+esc(gerTel(c.tel))+(c.convenio?' · convênio':'')+(c.aberto_n>0?' · '+c.aberto_n+(c.aberto_n===1?" pedido":" pedidos")+' desde '+gerData(c.desde):'')+(c.ultimo?' · último pedido '+gerData(c.ultimo):'')+'</div></div>'});
+ if(!(r.clientes||[]).length)h+='<p class="peq">'+(r.devedores?"Ninguém devendo.":"Nenhum cliente encontrado.")+'</p>';
+ return h+'</div>'}
+
+function vGerCliente(){
+ var g=gerE(),r=g.cli,c=r.cliente,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerFechaCli()">‹ Voltar à lista</button>';
+ h+='<h2>'+esc(c.nome)+'</h2><div class="peq">'+esc(gerTel(c.tel))+(c.convenio?' · convênio':'')+(c.endereco?' · '+esc(c.endereco):'')+'</div>'+gerAviso();
+ if(g.carr)h+='<p class="peq">Carregando…</p>';
+ h+='<div class="box" style="'+(r.aberto_v>0?'background:#fff8e6':'')+'"><div class="linha"><span>Em aberto (convênio)</span><b style="color:'+(r.aberto_v>0?"#b02a37":"#0a7a3d")+'">'+brl(Number(r.aberto_v))+'</b></div><div class="peq">'+r.aberto_n+(r.aberto_n===1?" pedido":" pedidos")+'</div></div>';
+ var abertos=(r.pedidos||[]).filter(function(p){return p.aberto});
+ if(abertos.length){
+  h+='<div class="box"><b>Dar baixa (acerto)</b><div class="peq">Marque os pedidos que o cliente está pagando agora.</div>';
+  abertos.forEach(function(p){h+='<label class="ck" style="font-size:14px"><input type="checkbox" '+(g.sel[p.id]?"checked":"")+' onchange="gerSel('+p.id+',this.checked)"> <span style="flex:1">'+gerData(p.data)+' · #'+(p.n==null?"-":p.n)+'<br><span class="peq">'+esc(p.itens||"")+'</span></span><b>'+brl(Number(p.valor))+'</b></label>'});
+  h+='<div class="linha tot"><span>Total a receber</span><span id="gat">'+brl(gerAcertoTotal())+'</span></div>';
+  h+='<select onchange="gerForma(this.value)">'+[["PIX","Pix"],["DINHEIRO","Dinheiro"],["CARTAO","Cartão"],["TRANSFERENCIA","Transferência"]].map(function(x){return '<option value="'+x[0]+'"'+(g.forma===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join("")+'</select>';
+  h+='<input id="gobs" placeholder="Observação (opcional)" maxlength="200" value="'+esc(g.obs||"")+'">';
+  if(g.conf)h+='<div class="aviso" style="margin:8px 0">Confirmar a baixa de <b>'+brl(gerAcertoTotal())+'</b> em '+gerAcertoQtd()+(gerAcertoQtd()===1?" pedido":" pedidos")+' ('+esc(g.forma.toLowerCase())+')?</div><div style="display:flex;gap:8px"><button class="btn" style="margin:4px 0" onclick="gerRegistra()">Sim, dar baixa</button><button class="btn sec" style="margin:4px 0" onclick="gerCancelaBaixa()">Cancelar</button></div>';
+  else h+='<button id="gbtn" class="btn" onclick="gerPedeBaixa()"'+(gerAcertoQtd()===0?" disabled":"")+'>Dar baixa</button>';
+  h+='</div>'}
+ if((r.acertos||[]).length){
+  h+='<div class="box"><b>Acertos feitos</b>';
+  r.acertos.forEach(function(a){
+   h+='<div style="padding:8px 0;border-top:1px solid #f0f0f0'+(a.estornado?';opacity:.55':'')+'"><div class="linha" style="padding:0"><span>'+esc(a.em.slice(8,10)+"/"+a.em.slice(5,7)+" "+a.em.slice(11))+' · '+esc(a.forma.toLowerCase())+'</span><b>'+brl(Number(a.valor))+'</b></div><div class="peq">'+a.qtd+(a.qtd===1?" pedido":" pedidos")+' · por '+esc(a.por||"")+(a.obs?' · '+esc(a.obs):'')+(a.estornado?' · <b>desfeito</b>':'')+'</div>';
+   if(!a.estornado){
+    if(g.confDes===a.id)h+='<div class="aviso" style="margin:6px 0">Desfazer este acerto? Os pedidos voltam para em aberto.</div><button class="rm" style="margin-right:14px" onclick="gerDesfaz('+a.id+')"><b>Sim, desfazer</b></button><button class="rm" onclick="gerCancelaDesfaz()">Cancelar</button>';
+    else h+='<button class="rm" onclick="gerPedeDesfaz('+a.id+')">Desfazer</button>'}
+   h+='</div>'});
+  h+='</div>'}
+ h+='<div class="box"><b>Histórico de pedidos</b><div class="peq">Últimos '+(r.pedidos||[]).length+'</div>';
+ (r.pedidos||[]).forEach(function(p){
+  h+='<div style="padding:8px 0;border-top:1px solid #f0f0f0"><div class="linha" style="padding:0"><span>'+gerData(p.data)+' '+esc(p.hora)+' · #'+(p.n==null?"-":p.n)+' · '+esc(p.origem||"")+'</span><b>'+(Number(p.valor)>0?brl(Number(p.valor)):"—")+'</b></div>'
+   +'<div class="peq">'+esc(p.itens||"")+'</div><div>'+(p.forma?'<span class="chip">'+esc(p.forma)+'</span>':'')+(p.aberto?'<span class="chip" style="background:#fff3cd;color:#664d03">em aberto</span>':(p.pago?'<span class="chip ok">pago</span>':''))+'</div></div>'});
+ return h+'</div></div>'}
+
+function vGerRel(){
+ var g=gerE(),r=g.rel,h='<div class="pad">'+gerVoltar()+'<h2>Relatórios</h2>'+gerAviso();
+ h+='<select onchange="gerRel(this.value)">'+[7,14,30,60,90].map(function(n){return '<option value="'+n+'"'+(g.dias===n?' selected':'')+'>Últimos '+n+' dias</option>'}).join("")+'</select>';
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ var t=r.totais||{};
+ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+gerNum(t.pedidos,"pedidos")+gerNum(t.app,"pelo app","#0a7a3d")+gerNum(brl(Number(t.valor_app)),"vendido no app","#0a7a3d")+gerNum(brl(Number(t.ticket_app)),"ticket médio app","#555")+'</div>';
+ var rot=function(l){return l.dia.slice(8)};
+ var S1=r.serie||[];
+ h+='<div class="box"><b>Pedidos por dia</b>'+gerBarras(S1,[{k:"app",n:"App",c:"#0a7a3d"},{k:"gerente",n:"Gerente",c:"#0b4ea2"},{k:"fixos",n:"Fixos",c:"#f0a030"}],rot)+'<div class="peq">Dia sem pedido aparece vazio (domingo ou sem lançamento).</div></div>';
+ h+='<div class="box"><b>Vendido pelo app por dia (R$)</b>'+gerBarras(S1,[{k:"valor_app",n:"R$",c:"#0a7a3d"}],rot)+'</div>';
+ h+='<div class="box"><b>Clientes novos por dia</b>'+gerBarras(S1,[{k:"novos",n:"Novos cadastros",c:"#6b2832"}],rot)+'</div>';
+ if((r.pagamento||[]).length){h+='<div class="box"><b>Forma de pagamento (app)</b>';r.pagamento.forEach(function(p){h+='<div class="linha"><span>'+esc(p.forma)+' · '+p.n+'</span><b>'+brl(Number(p.valor))+'</b></div>'});h+='</div>'}
+ if((r.top_itens||[]).length){h+='<div class="box"><b>Mais pedidos no app</b>';r.top_itens.forEach(function(i){h+='<div class="linha"><span>'+esc(i.item)+'</span><b>'+Math.round(Number(i.qtd))+'</b></div>'});h+='</div>'}
+ return h+'</div>'}
+
+function vAdmin(){
+ var g=gerE(),t=g.tela;
+ if(t==="menu")return vGerMenu();
+ if(t==="cardapio"||t==="itens")return '<div class="pad" style="padding-bottom:0">'+gerVoltar()+'</div>'+vAdCard();
+ if(t==="tempo")return vGerTempo();
+ if(t==="pedidos")return vGerPedidos();
+ if(t==="clientes")return vGerClientes();
+ if(t==="relatorios")return vGerRel();
+ return vGerMenu()}
 /* ===== Cardápio real (n8n -> Postgres). Se falhar, mostra a tela "chame o restaurante no WhatsApp" ===== */
 function aplicaApi(d){
  var G=[];
