@@ -87,7 +87,7 @@ var BUFFET_ID={};
 var S={view:"home",modo:null,grupo:"ofertas",cart:[],sheet:null,end:{apelido:"",bairro:"Na cidade",rua:"",num:"",comp:""},pag:"Pix",troco:"",talh:0,pedidos:[],enderecos:[],ultimo:null};
 try{S.pedidos=JSON.parse(localStorage.getItem("pc_pedidos")||"[]");S.enderecos=JSON.parse(localStorage.getItem("pc_end")||"[]");}catch(e){}
 try{S.token=localStorage.getItem("pc_token")||"";S.nome=localStorage.getItem("pc_nome")||"";S.telDig=localStorage.getItem("pc_tel")||"";S.telOk=!S.token&&localStorage.getItem("pc_telok")==="1"&&!!S.telDig}catch(e){S.token="";S.nome="";S.telDig=""}
-S.loginPasso="tel";S.msg="";S.zapBtn=false;S.telEnv=false;S.telMsg="";S.codigoPara="";S.preEnv=false;S.codigoErro="";S.volta="checkout";S.meus=null;S.meusCarregando=false;S.enviando=false;S.chave=null;S.nomeDig="";S.codigoDig="";
+S.bloqueado=false;S.loginPasso="tel";S.msg="";S.zapBtn=false;S.telEnv=false;S.telMsg="";S.codigoPara="";S.preEnv=false;S.codigoErro="";S.volta="checkout";S.meus=null;S.meusCarregando=false;S.enviando=false;S.chave=null;S.nomeDig="";S.codigoDig="";
 function post(p,b){return fetch(BASE+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json()})}
 function devId(){try{var d=localStorage.getItem("pc_dev");if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem("pc_dev",d)}return d}catch(e){return"sem-storage"}}
 /* métricas: nunca atrapalha o app; não registra em modo de teste (?exemplo, ?falha, ?fechado) */
@@ -102,6 +102,7 @@ function brl(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function grupoDe(gid){return GRUPOS.filter(function(g){return g.id===gid})[0]}
 function totais(linhas,taxa){var sub=0,pend=false;linhas.forEach(function(l){if(l.preco==null){pend=true}else{sub+=l.preco*l.qtd}});return {sub:sub,taxa:taxa||0,total:sub+(taxa||0),pend:pend}}
+var MSG_BLOQ="Não foi possível fazer o pedido por aqui. Favor entrar em contato com a gerência do restaurante.";
 var PRECO_TALHER=1;  // R$ por talher (o banco confere; se a API mandar preco_talher, usa esse)
 function valTalh(){return (S.talh||0)*PRECO_TALHER}
 function totCart(){var t=totais(S.cart,taxaAtual()),v=valTalh();t.sub+=v;t.total+=v;return t}
@@ -110,7 +111,7 @@ function combinar(){return S.modo==="Entrega"&&S.end.bairro===COMBINAR}
 function taxaAtual(){if(S.modo!=="Entrega"||S.end.bairro===COMBINAR)return 0;var b=BAIRROS.filter(function(x){return x.n===S.end.bairro})[0];return b?b.t:0}
 function telFmt(t){var d=String(t||"").replace(/\D/g,"");if(d.length>=12&&d.indexOf("55")===0)d=d.slice(2);if(d.length===11)return"("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);if(d.length===10)return"("+d.slice(0,2)+") "+d.slice(2,6)+"-"+d.slice(6);return String(t||"")}
 function nomeOk(n){var w=String(n||"").trim().split(/\s+/).filter(Boolean);return w.length>=2&&w[0].length>=2&&w[w.length-1].length>=2}
-function sair(){gerPara();S.ger=null;S.convenio=false;S.admin=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
+function sair(){S.bloqueado=false;gerPara();S.ger=null;S.convenio=false;S.admin=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
 function ir(v){
  if(v==="checkout"&&S.view!=="checkout")track("fechar",{itens:S.cart.length});
  S.view=v;
@@ -121,7 +122,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-01.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -134,7 +135,7 @@ function atualizaApp(){
  var fim=function(){location.reload()};
  if(window.caches&&caches.keys)caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(fim,fim);else fim();
 }
-document.addEventListener("visibilitychange",function(){if(!document.hidden)confereVersao()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){confereVersao();try{checaTel()}catch(e){}}});
 var escondidoEm=0;
 document.addEventListener("visibilitychange",function(){
  if(document.hidden){escondidoEm=Date.now();return}
@@ -157,8 +158,10 @@ function vInstalar(){
  if(IOS)return'<div class="box"><b>📲 Instale o app</b><div class="peq">No iPhone: toque em <b>Compartilhar</b> (o quadradinho com a seta) e depois em <b>Adicionar à Tela de Início</b>.</div><button class="rm" onclick="fechaInst()">Entendi</button></div>';
  return"";
 }
+function vBloqueio(){return '<div class="box" style="border-color:#b02a37"><h2 style="margin-top:0">Pedido não disponível</h2><p>'+MSG_BLOQ+'</p>'+(S.telDig?'<div class="peq">📱 '+esc(telFmt(S.telDig))+'</div>':'')+'<button class="btn sec" onclick="trocaTel()">Trocar o número</button></div>'}
 function vHome(){
  var H=hr(),h='<header><span><img class="logo" src="logo.png" alt="">Restaurante Carniel</span><small>'+(ABERTO?"Aberto para pedidos":"Fechado")+'</small></header><div class="pad">';
+ if(S.bloqueado)return h+vBloqueio()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
  if(ABERTO){
   if(REAL&&!S.token)h+=vCaixaTel();
   h+='<h2>Como quer receber?</h2>';
@@ -286,6 +289,7 @@ function carregaMeus(){
  S.meusCarregando=true;
  post("meus-pedidos",{token:S.token}).then(function(r){S.meusCarregando=false;S.meus=(r&&r.ok&&Array.isArray(r.lista))?r.lista:null;if(S.view==="pedidos")render()}).catch(function(){S.meusCarregando=false;S.meus=null;if(S.view==="pedidos")render()})}
 function msgErro(m){m=String(m||"");
+ if(m==="bloqueado")return MSG_BLOQ;
  if(m==="fechado")return"O restaurante não está recebendo pedidos agora.";
  if(m==="entrega_encerrada")return"Depois das "+(hr().entrega||"13:00")+" só fazemos retirada. Volte e escolha Retirada.";
  if(m.indexOf("indisponivel")===0)return"Um item do seu carrinho acabou ou saiu do cardápio. Volte ao cardápio e confira.";
@@ -298,6 +302,7 @@ function finalizar(){
  if(REAL&&eraModo==="Entrega"&&!ENTREGA_OK){alert("Depois das "+hr().entrega+" só fazemos retirada. O pedido foi mudado para Retirada: confira e envie de novo.");render();return}
  if(S.modo==="Entrega"&&(!S.end.rua.trim()||!S.end.num.trim())){alert("Preencha rua e número.");return}
  if(S.enviando)return;
+ if(S.bloqueado){ir("home");return}
  var t=totCart();
  if(!REAL){var num=100+S.pedidos.length+1;concluir(num,t);return}
  if(!S.token){S.msg="";S.loginPasso="tel";S.volta="checkout";if(S.telOk&&S.codigoPara)alert("Falta só confirmar o seu WhatsApp: digite o código que mandamos, no quadro lá em cima.");else if(S.telOk)preEnviaCodigo(true);else alert("Falta só confirmar o seu WhatsApp, no quadro lá em cima.");window.scrollTo(0,0);render();return}
@@ -310,6 +315,7 @@ function finalizar(){
  post("pedido",{token:S.token,dados:dados}).then(function(r){
   S.enviando=false;
   if(r&&r.ok){track("enviou",{numero:r.numero,modo:S.modo,pag:S.pag});if(!nomeOk(S.nome)&&nomeOk(S.nomeDig)){S.nome=S.nomeDig.trim().replace(/\s+/g," ");try{localStorage.setItem("pc_nome",S.nome)}catch(e){}}S.chave=null;concluir(r.numero,t,r.pix);return}
+  if(r&&r.motivo==="bloqueado"){S.bloqueado=true;ir("home");return}
   if(r&&r.motivo==="sessao_invalida"){S.token="";try{localStorage.removeItem("pc_token")}catch(e){}S.loginPasso="tel";S.msg="Entre de novo com o seu telefone.";ir("login");return}
   track("erro_pedido",{motivo:(r&&r.motivo)||"sem_resposta"});alert(msgErro(r&&r.motivo));render();
  }).catch(function(){S.enviando=false;alert(msgErro());render()});
@@ -345,13 +351,14 @@ function confirmaTel(depois){
  if(!telValido()){S.telMsg="Confira o número, com DDD.";render();return}
  S.telEnv=true;S.telMsg="";render();
  post("telefone",{tel:S.telDig,dev:devId()}).then(function(r){S.telEnv=false;
-  if(r&&r.ok){S.telOk=true;try{localStorage.setItem("pc_tel",S.telDig);localStorage.setItem("pc_telok","1")}catch(e){}aplicaConv(r.convenio===true);track("informou_tel",{convenio:r.convenio===true});render();if(depois)depois();return}
+  if(r&&r.ok){S.telOk=true;try{localStorage.setItem("pc_tel",S.telDig);localStorage.setItem("pc_telok","1")}catch(e){}S.bloqueado=r.bloqueado===true;aplicaConv(r.convenio===true);track("informou_tel",{convenio:r.convenio===true,bloqueado:S.bloqueado});if(S.bloqueado){S.view="home";render();window.scrollTo(0,0);return}render();if(depois)depois();return}
   S.telMsg=r&&r.motivo==="telefone_invalido"?"Confira o número, com DDD.":"Não consegui conferir agora. Tente de novo.";render()
  }).catch(function(){S.telEnv=false;S.telMsg="Sem conexão. Tente de novo.";render()})}
 function checaTel(){
- if(!REAL||S.token||!S.telOk||!telValido())return;
- post("telefone",{tel:S.telDig,dev:devId()}).then(function(r){if(r&&r.ok){aplicaConv(r.convenio===true);render()}}).catch(function(){})}
-function trocaTel(){S.telOk=false;S.codigoPara="";S.codigoDig="";S.msg="";aplicaConv(false);try{localStorage.removeItem("pc_telok")}catch(e){}render()}
+ if(!REAL||!telValido())return;
+ if(!S.token&&!S.telOk)return;
+ post("telefone",{tel:S.telDig,dev:devId()}).then(function(r){if(r&&r.ok){S.bloqueado=r.bloqueado===true;aplicaConv(r.convenio===true);if(S.bloqueado&&(S.view==="menu"||S.view==="cart"||S.view==="checkout"))S.view="home";render()}}).catch(function(){})}
+function trocaTel(){S.bloqueado=false;S.telOk=false;S.codigoPara="";S.codigoDig="";S.msg="";aplicaConv(false);try{localStorage.removeItem("pc_telok")}catch(e){}render()}
 function preEnviaCodigo(forca){
  if(!REAL||S.token||!S.telOk||!telValido()||S.preEnv)return;
  var d=telDigs();
@@ -613,7 +620,7 @@ function render(){
   $("#app").innerHTML='<header><span><img class="logo" src="logo.png" alt="">Restaurante Carniel</span></header><div class="pad">'+m+'</div>';$("#nav").innerHTML="";return;
  }
  var v=S.view,h="";
- if(!ABERTO&&(v==="menu"||v==="cart"||v==="checkout"))v="home";
+ if((!ABERTO||S.bloqueado)&&(v==="menu"||v==="cart"||v==="checkout"))v="home";
  if(v==="home")h=vHome();
  else if(v==="menu")h=vMenu();
  else if(v==="cart")h=vCart();
@@ -667,6 +674,8 @@ function gerBusca(){var e=document.getElementById("gbusca");gerClientes(e?e.valu
 function gerAbreCli(id,aviso){
  var g=gerE();g.msg="";g.conf=false;g.confDes=0;g.tela="clientes";g.sel={};
  gerPost("gerencial-cliente",{cliente_id:id},function(r){g.cli=r;g.sel={};(r.pedidos||[]).forEach(function(p){if(p.aberto)g.sel[p.id]=true});if(aviso)g.erro=aviso;window.scrollTo(0,0)})}
+function gerTipo(t){var g=gerE(),c=g.cli&&g.cli.cliente;if(!c)return;
+ gerPost("gerencial-cliente-tipo",{cliente_id:c.id,tipo:t},function(r){c.convenio=r.tipo==="CONVENIO";c.bloqueado=r.tipo==="BLOQUEADO";g.msg="Salvo: "+({NORMAL:"cliente normal",CONVENIO:"convênio",BLOQUEADO:"bloqueado"}[r.tipo]||r.tipo)+".";if(g.cl)g.cl=null},true)}
 function gerFechaCli(){var g=gerE();g.cli=null;g.conf=false;g.confDes=0;g.msg="";if(!g.cl)gerClientes("");else render()}
 function gerSel(id,v){var g=gerE();g.sel[id]=!!v;g.conf=false;var e=document.getElementById("gat");if(e)e.textContent=brl(gerAcertoTotal());var b=document.getElementById("gbtn");if(b)b.disabled=gerAcertoQtd()===0}
 function gerAcertoTotal(){var g=gerE(),t=0;((g.cli&&g.cli.pedidos)||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])t+=Number(p.valor)});return t}
@@ -798,8 +807,10 @@ function vGerClientes(){
 
 function vGerCliente(){
  var g=gerE(),r=g.cli,c=r.cliente,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerFechaCli()">‹ Voltar à lista</button>';
- h+='<h2>'+esc(c.nome)+'</h2><div class="peq">'+esc(gerTel(c.tel))+(c.convenio?' · convênio':'')+(c.endereco?' · '+esc(c.endereco):'')+'</div>'+gerAviso();
+ h+='<h2>'+esc(c.nome)+'</h2><div class="peq">'+esc(gerTel(c.tel))+(c.bloqueado?' · <b style="color:#b02a37">bloqueado</b>':(c.convenio?' · convênio':''))+(c.endereco?' · '+esc(c.endereco):'')+'</div>'+gerAviso();
  if(g.carr)h+='<p class="peq">Carregando…</p>';
+ var tp=c.bloqueado?"BLOQUEADO":(c.convenio?"CONVENIO":"NORMAL");
+ h+='<div class="box"><b>Tipo do cliente</b><select onchange="gerTipo(this.value)">'+[["NORMAL","Normal"],["CONVENIO","Convênio"],["BLOQUEADO","Bloqueado"]].map(function(x){return '<option value="'+x[0]+'"'+(tp===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join("")+'</select>'+(tp==="BLOQUEADO"?'<div class="peq" style="color:#b02a37">Ao abrir o app, esta pessoa vê a mensagem para falar com a gerência e não consegue pedir.</div>':'')+'</div>';
  h+='<div class="box" style="'+(r.aberto_v>0?'background:#fff8e6':'')+'"><div class="linha"><span>Em aberto (convênio)</span><b style="color:'+(r.aberto_v>0?"#b02a37":"#0a7a3d")+'">'+brl(Number(r.aberto_v))+'</b></div><div class="peq">'+r.aberto_n+(r.aberto_n===1?" pedido":" pedidos")+'</div></div>';
  var abertos=(r.pedidos||[]).filter(function(p){return p.aberto});
  if(abertos.length){
