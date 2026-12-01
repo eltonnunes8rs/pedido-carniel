@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-01.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -135,6 +135,12 @@ function atualizaApp(){
  if(window.caches&&caches.keys)caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(fim,fim);else fim();
 }
 document.addEventListener("visibilitychange",function(){if(!document.hidden)confereVersao()});
+var escondidoEm=0;
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden){escondidoEm=Date.now();return}
+ try{if(S.view==="admin"&&S.admin&&escondidoEm&&Date.now()-escondidoEm>30000){var t=gerE().tela;
+  if(t==="cardapio"&&S.ac&&!S.ac.sujo&&!S.ac.salvando)acCarrega(S.ac.data);
+  else if(t==="itens")aiCarrega()}}catch(e){}});
 setTimeout(confereVersao,4000);
 /* ===== Instalar como app (Android: botão; iPhone: instrução) ===== */
 var INST=null;
@@ -461,15 +467,16 @@ function acCarrega(data,copiar){
  S.ac=S.ac||{};S.ac.carregando=true;S.ac.msg="";S.ac.erro="";render();
  var b={token:S.token,data:data||S.ac.data||hojeBR()};if(copiar)b.copiar_de=copiar;
  post("admin-cardapio",b).then(function(r){S.ac.carregando=false;
-  if(r&&r.ok&&r.secoes){S.ac.data=r.data;S.ac.secoes=r.secoes;r.secoes.forEach(acOrdena);S.ac.salvo=r.salvo;S.ac.mensagem=r.mensagem||"";S.ac.copiado=r.copiado_de||"";S.ac.dow=r.dow}
+  if(r&&r.ok&&r.secoes){S.ac.data=r.data;S.ac.secoes=r.secoes;r.secoes.forEach(acOrdena);S.ac.salvo=r.salvo;S.ac.mensagem=r.mensagem||"";S.ac.copiado=r.copiado_de||"";S.ac.dow=r.dow;S.ac.sujo=false;S.ac.carregadoEm=Date.now()}
   else{S.ac.erro=(r&&r.erro==="sem_permissao")?"Sem permissão.":"Não consegui abrir o cardápio do dia."}
   render()}).catch(function(){S.ac.carregando=false;S.ac.erro="Não consegui falar com o servidor.";render()})}
 function acOrdena(sec){sec.itens.sort(function(x,y){return String(x.nome).localeCompare(String(y.nome),"pt-BR",{sensitivity:"base"})})}
-function acTog(si,ii,v){var it=S.ac.secoes[si].itens[ii];it.marcado=!!v;acConta(si)}
+function acTog(si,ii,v){var it=S.ac.secoes[si].itens[ii];it.marcado=!!v;S.ac.sujo=true;acConta(si)}
 function acConta(si){var n=S.ac.secoes[si].itens.filter(function(i){return i.marcado}).length;var e=document.getElementById("acn"+si);if(e)e.textContent=n}
 function acObs(si,ii,v){S.ac.secoes[si].itens[ii].obs=v}
 function acNorm(s){return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim()}
 function acNovo(si){
+ S.ac.sujo=true;
  var inp=document.getElementById("acnv"+si),nome=(inp.value||"").replace(/\s+/g," ").trim();if(!nome)return;
  var sec=S.ac.secoes[si],n=acNorm(nome),ex=sec.itens.filter(function(i){var m=acNorm(i.nome);return m===n});
  if(ex.length){ex[0].marcado=true;inp.value="";render();return}
@@ -478,6 +485,7 @@ function acNovo(si){
  sec.itens.push({id:null,nome:nome,marcado:true,novo:true});acOrdena(sec);inp.value="";render()}
 function acSalvar(){
  var a=S.ac;if(a.salvando)return;
+ if(!a.sujo&&a.carregadoEm&&Date.now()-a.carregadoEm>300000){acCarrega(a.data);setTimeout(function(){S.ac.msg="Atualizei a tela com o que está salvo. Confira os itens e salve de novo se precisar.";render()},0);return}
  var secs=a.secoes.map(function(s){return{key:s.key,itens:s.itens.filter(function(i){return i.marcado}).map(function(i){var o={obs:i.obs||null};if(i.id)o.id=i.id;else o.nome=i.nome;return o})}});
  if(!secs.some(function(s){return s.itens.length})){a.erro="Marque pelo menos um item.";render();return}
  a.salvando=true;a.erro="";a.msg="";render();
@@ -643,8 +651,8 @@ function gerData(iso){return iso?String(iso).slice(0,10).split("-").reverse().jo
 function gerTel(d){d=String(d||"").replace(/\D/g,"");if(d.indexOf("55")===0&&d.length>=12)d=d.slice(2);if(d.length<10)return d;var n=d.slice(2);return "("+d.slice(0,2)+") "+n.slice(0,n.length-4)+"-"+n.slice(-4)}
 function gerIr(t,modo){
  var g=gerE();g.msg="";g.erro="";g.tela=t;gerPara();
- if(t==="cardapio")acSub("dia");
- else if(t==="itens")acSub("itens");
+ if(t==="cardapio"){S.ac=S.ac||{};S.ac.sub="dia";acCarrega(S.ac.data)}
+ else if(t==="itens"){S.ac=S.ac||{};S.ac.sub="itens";aiCarrega()}
  else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.busca="";gerClientes("")}
