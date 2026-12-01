@@ -121,7 +121,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-11-30.10";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-01.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -844,7 +844,8 @@ function gerCfgOp(k,l,ops,dica){var c=gerE().cfg||{},a=String(c[k]||"").toUpperC
  ops.forEach(function(o){h+='<button class="btn'+(a===o[0]?'':' sec')+'" style="display:inline-block;width:auto;margin:0 6px 6px 0;padding:6px 12px;font-size:14px" onclick="gerCfgSalva(\''+k+'\',\''+o[0]+'\')">'+o[1]+'</button>'});
  return h+'</div></div>'}
 function gerCfgIn(k,l,tipo,suf){var c=gerE().cfg||{},v=c[k]==null?"":c[k];
- return '<div class="linha" style="align-items:center;padding:6px 0"><span style="flex:1"><b>'+l+'</b></span><input '+(tipo==="time"?'type="time"':'type="text" inputmode="decimal"')+' value="'+esc(v)+'" style="width:96px;text-align:center" onchange="gerCfgSalva(\''+k+'\',this.value)">'+(suf?'<span class="peq" style="margin-left:6px">'+suf+'</span>':'')+'</div>'}
+ return '<div class="linha" style="align-items:center;padding:6px 0;gap:6px"><span style="flex:1;min-width:0"><b>'+l+'</b></span><input id="cfg_'+k+'" '+(tipo==="time"?'type="time"':'type="text" inputmode="decimal"')+' value="'+esc(v)+'" style="width:92px;text-align:center">'+(suf?'<span class="peq">'+suf+'</span>':'')+'<button class="btn" style="width:auto;flex:none;margin:0;padding:6px 12px;font-size:14px" onclick="gerCfgSalvaIn(\''+k+'\')">Salvar</button></div>'}
+function gerCfgSalvaIn(k){var e=document.getElementById("cfg_"+k);if(e)gerCfgSalva(k,e.value)}
 function vGerConfig(){
  var g=gerE(),h='<div class="pad">'+gerVoltar()+'<h2>Configurações</h2>'+gerAviso();
  if(!g.cfg)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
