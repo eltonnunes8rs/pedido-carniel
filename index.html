@@ -103,6 +103,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 function grupoDe(gid){return GRUPOS.filter(function(g){return g.id===gid})[0]}
 function totais(linhas,taxa){var sub=0,pend=false;linhas.forEach(function(l){if(l.preco==null){pend=true}else{sub+=l.preco*l.qtd}});return {sub:sub,taxa:taxa||0,total:sub+(taxa||0),pend:pend}}
 var MSG_BLOQ="Não foi possível fazer o pedido por aqui. Favor entrar em contato com a gerência do restaurante.";
+var PRECO_KG=null;  // R$ por kg da Personalizada (vem do banco; sem valor, o card não aparece)
 var PRECO_TALHER=1;  // R$ por talher (o banco confere; se a API mandar preco_talher, usa esse)
 function valTalh(){return (S.talh||0)*PRECO_TALHER}
 function totCart(){var t=totais(S.cart,taxaAtual()),v=valTalh();t.sub+=v;t.total+=v;return t}
@@ -122,7 +123,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-01.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-02.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -190,6 +191,7 @@ function vMenu(){
  grupoDe(S.grupo).itens.forEach(function(i){
   h+='<div class="item" onclick="abrirItem(\''+S.grupo+'\',\''+i.id+'\')"><span>'+esc(i.nome)+(i.desc?'<small style="display:block;font-size:12px;color:#777;font-weight:400">'+(S.grupo==="ofertas"?"Hoje: ":"")+esc(i.desc)+'</small>':'')+'</span>'+(i.preco==null?'<span class="p ac">preço na pesagem</span>':'<span class="p">'+brl(i.preco)+'</span>')+'</div>';
  });
+ if(grupoDe(S.grupo).tipo==="pers"&&PRECO_KG)h+='<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 14px"><div><b>Preço do quilo hoje</b><div class="peq">O valor da sua marmita é calculado na pesagem.</div></div><div style="font-size:22px;font-weight:800;color:#6b2832;white-space:nowrap">'+brl(PRECO_KG)+'<small style="font-size:13px;font-weight:600"> /kg</small></div></div>';
  return h;
 }
 function abrirItem(gid,iid){
@@ -911,6 +913,7 @@ function aplicaApi(d){
  if(d.buffet&&d.buffet.length)BUFFET_HOJE=d.buffet;
  (d.buffet_ids||[]).forEach(function(b){BUFFET_ID[b.nome]=b.id});
  if(d.preco_talher!=null&&!isNaN(Number(d.preco_talher)))PRECO_TALHER=Number(d.preco_talher);
+ PRECO_KG=(d.preco_kg!=null&&Number(d.preco_kg)>0)?Number(d.preco_kg):null;
  var padrao=Number(d.taxa_padrao);if(isNaN(padrao))padrao=2;
  BAIRROS=[{n:"Na cidade",t:padrao}].concat((d.locais||[]).map(function(l){return{n:l.nome,t:Number(l.taxa)}}));
  S.grupo=G[0].id;REAL=true;STATUS="ok";
