@@ -419,7 +419,7 @@ function copiaTexto(p){
  p.itens.forEach(function(i){l.push(i.qtd+"x "+i.nome+(i.marcados.length?": "+i.marcados.join(", "):"")+(i.pers?" ["+pesTxt(i)+"]":"")+(i.obs?" ("+i.obs+")":"")+(i.preco==null?" — valor na pesagem":""))});
  l.push(p.modo==="Entrega"?"Entrega: "+p.end.rua+", "+p.end.num+(p.end.comp?" - "+p.end.comp:"")+" - "+p.end.bairro:"Retirada no restaurante");
  if(p.talh>0)l.push(p.talh+"x Talheres");l.push("Pagamento: "+p.pag+(p.pag==="Dinheiro"&&p.troco?" (troco para "+p.troco+")":""));
- if(p.modo==="Entrega"){l.push("Itens: "+brl(p.sub));l.push("Taxa de entrega: "+(p.end.bairro===COMBINAR?"a combinar":brl(p.taxa)))}
+ if(p.modo==="Entrega"){l.push("Itens: "+brl(p.sub));l.push("Taxa de entrega ("+(p.end.bairro===COMBINAR?"Outro local":(p.end.bairro||"Na cidade"))+"): "+(p.end.bairro===COMBINAR?"a combinar":brl(p.taxa)))}
  l.push("Total: "+brl(p.total)+(p.pend?" + Personalizada(s) a pesar":""));
  l.push("");l.push("🔒 Este pedido já está salvo no sistema. Editar esta mensagem não altera nada. Para mudar, fale com a gente.");
  return l.join("\n");
