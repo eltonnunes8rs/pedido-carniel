@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-03.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-03.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -710,6 +710,14 @@ function gerIr(t,modo){
  else if(t==="config")gerConfig();
  render();window.scrollTo(0,0)}
 function gerTempo(sil){gerPost("gerencial-tempo-real",{},function(r){gerE().tr=r},sil)}
+function gerPvIn(id,v){var g=gerE();g.pv=g.pv||{};g.pv[id]=v}
+function gerPedValor(id){
+ var g=gerE(),t=String((g.pv||{})[id]||"").replace(/[^0-9,.]/g,"").replace(",","."),v=parseFloat(t);
+ if(!(v>0)){g.erro="Digite o valor do pedido, por exemplo 34,50.";g.msg="";render();return}
+ gerPost("gerencial-pedido-valor",{pedido_id:id,valor:v},function(r){
+  ((g.pd&&g.pd.pedidos)||[]).forEach(function(p){if(p.id===id)p.valor=r.valor_total});
+  if(g.pv)delete g.pv[id];
+  g.msg="Valor salvo: "+brl(Number(r.valor_total))+(r.avisado?". O cliente foi avisado no WhatsApp.":".")+(r.ja_pago?" Atenção: esse pedido já estava marcado como pago.":"")},true)}
 function gerPedidos(d){var g=gerE();g.pdData=d||"";gerPost("gerencial-pedidos-dia",{data:g.pdData},function(r){g.pd=r;g.pdData=r.data||g.pdData})}
 function gerFiltro(f){gerE().pdF=f;render()}
 function gerClientes(b){var g=gerE();g.busca=b||"";gerPost("gerencial-clientes",{busca:g.busca},function(r){g.cl=r})}
@@ -823,6 +831,7 @@ function vGerPedidos(){
   var cor=p.origem==="APP"?"#0a7a3d":p.origem==="FIXO"?"#b36b00":"#0b4ea2";
   h+='<div class="box" style="margin:8px 0;padding:10px'+(p.status==="CANCELADO"?';opacity:.55':'')+'"'+(p.cliente_id?' onclick="gerAbreCli('+p.cliente_id+')"':'')+'>';
   h+='<div class="linha" style="padding:0"><span><b>#'+(p.n==null?"-":p.n)+'</b> · '+esc(p.hora)+' · <span style="color:'+cor+'">'+esc(p.origem||"")+'</span></span><b>'+(Number(p.valor)>0?brl(Number(p.valor)):"")+'</b></div>';
+  if(p.status==="FINALIZADO"&&!(Number(p.valor)>0))h+='<div style="display:flex;gap:6px;align-items:center;margin-top:6px" onclick="event.stopPropagation()"><span class="peq" style="flex:none">Valor R$</span><input inputmode="decimal" placeholder="0,00" value="'+esc(((g.pv||{})[p.id])||"")+'" oninput="gerPvIn('+p.id+',this.value)" onkeydown="if(event.key===\'Enter\')gerPedValor('+p.id+')" style="flex:1;min-width:0;margin:0;padding:8px;text-align:right"><button class="btn" style="width:auto;flex:none;margin:0;padding:8px 14px;font-size:14px" onclick="gerPedValor('+p.id+')">Salvar</button></div>';
   h+='<div style="font-size:15px">'+esc(p.cliente)+(p.status==="CANCELADO"?' <span class="chip" style="background:#f8d7da;color:#842029">cancelado</span>':'')+'</div>';
   if(p.itens)h+='<div class="peq">'+esc(p.itens)+'</div>';
   if(p.obs)h+='<div class="peq">Obs: '+esc(p.obs)+'</div>';
