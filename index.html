@@ -752,7 +752,7 @@ function gerDesfaz(id){
   if(r&&r.ok){gerAbreCli(cid);g.msg="Acerto desfeito: os pedidos voltaram para em aberto."}
   else{g.erro=GER_ERR[r&&r.erro]||"Não consegui desfazer.";render()}
  }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
-function gerRel(n){var g=gerE();g.dias=Number(n)||14;gerPost("gerencial-relatorio",{dias:g.dias},function(r){g.rel=r});gerPost("gerencial-pesquisa",{},function(r){g.pesq=r},true)}
+function gerRel(n){var g=gerE();g.dias=Number(n)||14;gerPost("gerencial-relatorio",{dias:g.dias},function(r){g.rel=r});try{post("gerencial-pesquisa",gerJunta({token:S.token},{})).then(function(r){if(r&&r.ok){g.pesq=r;render()}}).catch(function(){})}catch(e){}}
 
 /* gráfico de barras empilhadas simples (sem biblioteca) */
 function gerBarras(linhas,series,rot){
