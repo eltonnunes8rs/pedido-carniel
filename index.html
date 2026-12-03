@@ -123,7 +123,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-02.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -273,7 +273,7 @@ function vCheckout(){
  '<div class="linha tot"><span>Total</span><span>'+brl(t.total)+(combinar()?' + frete':'')+'</span></div>'+(t.pend?'<div class="peq">Mais o valor das Personalizadas, definido na pesagem. Você recebe o valor no WhatsApp.</div>':'')+'</div>';
  return h+'<button class="btn" onclick="finalizar()">'+(S.enviando?"Enviando…":"Enviar pedido")+'</button><button class="btn sec" onclick="ir(\'menu\')">Voltar ao cardápio</button></div>';
 }
-function usaEnd(k){S.end=JSON.parse(JSON.stringify(S.enderecos[k]));render()}
+function usaEnd(k){S.end=JSON.parse(JSON.stringify(S.enderecos[k]));if(S.end.bairro===COMBINAR)S.end.bairro=BAIRROS[0].n;render()}   // endereço salvo como "a combinar" volta para "Na cidade": a cliente confere o local de novo
 /* ===== Endereços e histórico no banco (se falhar, usa o que está no aparelho) ===== */
 function endParaBanco(e){return{apelido:String(e.apelido||(e.rua+" "+e.num)).trim().slice(0,40),bairro:e.bairro||"",endereco:JSON.stringify({rua:e.rua||"",num:e.num||"",comp:e.comp||""})}}
 function endDoBanco(x){var o={rua:"",num:"",comp:""};try{o=JSON.parse(x.endereco)}catch(e){o.rua=String(x.endereco||"")}return{apelido:x.apelido||"",bairro:x.bairro||"Na cidade",rua:o.rua||"",num:o.num||"",comp:o.comp||""}}
