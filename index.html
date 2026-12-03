@@ -89,6 +89,45 @@ try{S.pedidos=JSON.parse(localStorage.getItem("pc_pedidos")||"[]");S.enderecos=J
 try{S.token=localStorage.getItem("pc_token")||"";S.nome=localStorage.getItem("pc_nome")||"";S.telDig=localStorage.getItem("pc_tel")||"";S.telOk=!S.token&&localStorage.getItem("pc_telok")==="1"&&!!S.telDig;S.bloqueado=localStorage.getItem("pc_bloq")==="1"&&!!S.telDig}catch(e){S.token="";S.nome="";S.telDig=""}
 S.bloqueado=false;S.loginPasso="tel";S.msg="";S.zapBtn=false;S.telEnv=false;S.telMsg="";S.codigoPara="";S.preEnv=false;S.codigoErro="";S.volta="checkout";S.meus=null;S.meusCarregando=false;S.enviando=false;S.chave=null;S.nomeDig="";S.codigoDig="";
 function post(p,b){return fetch(BASE+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json()})}
+/* ===== PESQUISA DE SATISFAÇÃO: link ?p=TOKEN abre só esta tela (3 perguntas com emoji + texto) ===== */
+var PESQ="";try{PESQ=(new URLSearchParams(location.search).get("p")||"").replace(/[^a-zA-Z0-9]/g,"").slice(0,40)}catch(e){}
+var PQ={est:PESQ?"carregando":"",nome:"",f:0,c:0,p:0,txt:"",env:false,erro:""};
+var PQ_PERG=[
+ {k:"f",t:"Foi fácil fazer o seu pedido?",o:["Difícil","Mais ou menos","Fácil"]},
+ {k:"c",t:"Ficou claro quanto você ia pagar, com itens e frete?",o:["Fiquei na dúvida","Mais ou menos","Ficou claro"]},
+ {k:"p",t:"Da próxima vez, como prefere pedir?",o:["Pelo WhatsApp","Tanto faz","Pelo app"]}];
+var PQ_EMO=["😕","😐","😀"];
+function pqCarrega(){post("pesquisa-ler",{token:PESQ}).then(function(r){
+  if(r&&r.ok){PQ.nome=r.nome||"";PQ.est=r.respondida?"ja":"form"}else PQ.est="invalido";render()
+ }).catch(function(){PQ.est="erro";render()})}
+function pqSel(k,v){PQ[k]=PQ[k]===v?0:v;PQ.erro="";render()}
+function pqEnvia(){
+ if(PQ.env)return;
+ if(!PQ.f&&!PQ.c&&!PQ.p&&!String(PQ.txt).trim()){PQ.erro="Toque em um emoji ou escreva algo, para a gente receber a sua opinião.";render();return}
+ PQ.env=true;PQ.erro="";render();
+ post("pesquisa-responder",{token:PESQ,facil:PQ.f||"",claro:PQ.c||"",prefere:PQ.p||"",texto:PQ.txt}).then(function(r){
+  PQ.env=false;
+  if(r&&r.ok){PQ.est="enviado"}else PQ.erro="Não consegui enviar agora. Tente de novo.";
+  render();window.scrollTo(0,0)
+ }).catch(function(){PQ.env=false;PQ.erro="Sem conexão. Tente de novo.";render()})}
+function pqSai(){location.href=location.pathname}
+function vPesquisa(){
+ var h='<header><span><img class="logo" src="logo.png" alt="">Restaurante Carniel</span></header><div class="pad">';
+ if(PQ.est==="carregando")return h+'<h2>Só um instante…</h2></div>';
+ if(PQ.est==="invalido")return h+'<div class="box"><h2 style="margin-top:0">Link não encontrado</h2><p>Esse link de pesquisa não é válido.</p></div><button class="btn" onclick="pqSai()">Ir para o app</button></div>';
+ if(PQ.est==="erro")return h+'<div class="box"><h2 style="margin-top:0">Não consegui abrir agora</h2><p>Tente de novo em alguns instantes.</p></div><button class="btn" onclick="location.reload()">Tentar de novo</button></div>';
+ if(PQ.est==="ja"||PQ.est==="enviado")return h+'<div class="box"><h2 style="margin-top:0">Obrigado! 🙏</h2><p>'+(PQ.est==="ja"?"Você já respondeu essa pesquisa. A sua opinião já chegou até nós.":"A sua opinião chegou e vai nos ajudar a deixar o app melhor.")+'</p></div><button class="btn" onclick="pqSai()">Fazer um pedido</button></div>';
+ h+='<h2>'+(PQ.nome?esc(PQ.nome)+', como foi':'Como foi')+' pedir pelo app?</h2><p class="peq">São só 3 perguntas e um campo para escrever. Leva 30 segundos.</p>';
+ PQ_PERG.forEach(function(q,i){
+  h+='<div class="box"><b>'+(i+1)+') '+q.t+'</b><div style="display:flex;gap:8px;margin-top:10px">';
+  for(var v=1;v<=3;v++){var on=PQ[q.k]===v;
+   h+='<button onclick="pqSel(\''+q.k+'\','+v+')" aria-pressed="'+on+'" style="flex:1;border:2px solid '+(on?"#6b2832":"#ddd")+';background:'+(on?"#f6e9eb":"#fff")+';border-radius:12px;padding:10px 4px;font-size:34px;line-height:1.1;cursor:pointer">'+PQ_EMO[v-1]+'<div style="font-size:12px;color:#444;margin-top:4px;line-height:1.2">'+q.o[v-1]+'</div></button>'}
+  h+='</div></div>'});
+ h+='<div class="box"><b>Aqui no Carniel a gente personaliza tudo para te atender bem. Então conta pra gente: o que você mudaria no app para ele ficar ainda mais fácil de usar?</b>'
+  +'<textarea rows="4" maxlength="800" placeholder="Pode ser uma ideia, uma dificuldade ou um elogio." oninput="PQ.txt=this.value" style="width:100%;box-sizing:border-box;margin-top:10px;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px;font-family:inherit">'+esc(PQ.txt)+'</textarea></div>';
+ if(PQ.erro)h+='<div class="aviso" style="background:#f8d7da;color:#842029">'+PQ.erro+'</div>';
+ h+='<button class="btn" onclick="pqEnvia()"'+(PQ.env?' disabled':'')+'>'+(PQ.env?"Enviando…":"Enviar")+'</button></div>';
+ return h}
 function devId(){try{var d=localStorage.getItem("pc_dev");if(!d){d=Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem("pc_dev",d)}return d}catch(e){return"sem-storage"}}
 /* métricas: nunca atrapalha o app; não registra em modo de teste (?exemplo, ?falha, ?fechado) */
 function track(ev,dados){try{if(/[?&](exemplo|falha|fechado)/.test(location.search))return;if(!REAL&&ev!=="falha_cardapio")return;fetch(BASE+"evento",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({token:S.token||"",dev:devId(),evento:ev,dados:dados||{}})}).catch(function(){})}catch(e){}}
@@ -123,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-03.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-03.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -617,6 +656,7 @@ function pesar(k){var p=S.pedidos[k];p.itens.forEach(function(i){if(i.preco==nul
 /* ===== MONTAGEM ===== */
 function render(){
  recalc();salvar();
+ if(PESQ){$("#app").innerHTML=vPesquisa();$("#nav").innerHTML="";return}
  if(STATUS!=="ok"){
   var m=STATUS==="carregando"?'<h2>Carregando o cardápio…</h2><p>Só um instante.</p>':'<h2>Não consegui abrir o cardápio 😕</h2><p>Chame o restaurante pelo WhatsApp que a gente anota o seu pedido.</p><a class="btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" onclick="track(\'clicou_zap\',{de:\'falha\'})" href="https://wa.me/'+ZAP+'?text='+encodeURIComponent("Oi! Não consegui usar o app de pedidos, quero fazer um pedido.")+'">Chamar o restaurante no WhatsApp</a><button class="btn sec" style="margin-top:10px" onclick="location.href=location.pathname">Tentar de novo</button>';
   $("#app").innerHTML='<header><span><img class="logo" src="logo.png" alt="">Restaurante Carniel</span></header><div class="pad">'+m+'</div>';$("#nav").innerHTML="";return;
@@ -704,7 +744,7 @@ function gerDesfaz(id){
   if(r&&r.ok){gerAbreCli(cid);g.msg="Acerto desfeito: os pedidos voltaram para em aberto."}
   else{g.erro=GER_ERR[r&&r.erro]||"Não consegui desfazer.";render()}
  }).catch(function(){g.erro="Não consegui falar com o servidor.";render()})}
-function gerRel(n){var g=gerE();g.dias=Number(n)||14;gerPost("gerencial-relatorio",{dias:g.dias},function(r){g.rel=r})}
+function gerRel(n){var g=gerE();g.dias=Number(n)||14;gerPost("gerencial-relatorio",{dias:g.dias},function(r){g.rel=r});gerPost("gerencial-pesquisa",{},function(r){g.pesq=r},true)}
 
 /* gráfico de barras empilhadas simples (sem biblioteca) */
 function gerBarras(linhas,series,rot){
@@ -853,6 +893,18 @@ function vGerRel(){
  h+='<div class="box"><b>Clientes novos por dia</b>'+gerBarras(S1,[{k:"novos",n:"Novos cadastros",c:"#6b2832"}],rot)+'</div>';
  if((r.pagamento||[]).length){h+='<div class="box"><b>Forma de pagamento (app)</b>';r.pagamento.forEach(function(p){h+='<div class="linha"><span>'+esc(p.forma)+' · '+p.n+'</span><b>'+brl(Number(p.valor))+'</b></div>'});h+='</div>'}
  if((r.top_itens||[]).length){h+='<div class="box"><b>Mais pedidos no app</b>';r.top_itens.forEach(function(i){h+='<div class="linha"><span>'+esc(i.item)+'</span><b>'+Math.round(Number(i.qtd))+'</b></div>'});h+='</div>'}
+ h+=gerPesqBox();
+ return h+'</div>'}
+function gerPesqBox(){
+ var g=gerE(),r=g.pesq;if(!r)return"";
+ var E=["😕","😐","😀"],P=[["f","Foi fácil pedir?"],["c","Ficou claro o valor?"],["p","Como prefere pedir?"]],M={f:"facil",c:"claro",p:"prefere"};
+ var h='<div class="box"><b>Pesquisa de satisfação</b><div class="peq">Respondidas: '+r.respondidas+' de '+r.enviadas+' enviadas</div>';
+ if(!r.respondidas)return h+'<div class="peq" style="margin-top:6px">Ainda sem respostas.</div></div>';
+ P.forEach(function(q){var d=r[M[q[0]]]||{},tot=(d["1"]||0)+(d["2"]||0)+(d["3"]||0);
+  h+='<div style="margin-top:10px"><div>'+q[1]+'</div><div class="peq">'+[1,2,3].map(function(v){return E[v-1]+" "+(d[String(v)]||0)+(tot?" ("+Math.round((d[String(v)]||0)*100/tot)+"%)":"")}).join(" · ")+'</div></div>'});
+ var C=r.comentarios||[];
+ if(C.length){h+='<div style="margin-top:12px"><b>O que escreveram</b></div>';
+  C.forEach(function(c){h+='<div style="border-top:1px solid #eee;padding:8px 0"><div class="peq">'+esc(c.nome)+' · '+esc(c.quando)+' · '+[c.facil,c.claro,c.prefere].map(function(v){return v?E[v-1]:"–"}).join(" ")+'</div><div>'+esc(c.texto)+'</div></div>'})}
  return h+'</div>'}
 
 
@@ -924,6 +976,7 @@ if(STATUS==="carregando")try{carregaCardapio(0)}catch(e){STATUS="falha"}
 if(STATUS==="carregando")setTimeout(function(){if(STATUS==="carregando"){STATUS="falha";track("falha_cardapio",{motivo:"demora"});render()}},12000);
 
 render();
+if(PESQ)pqCarrega();
 try{checaTel()}catch(e){}
 if("serviceWorker" in navigator&&location.protocol==="https:"){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 </script>
