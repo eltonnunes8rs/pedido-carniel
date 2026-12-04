@@ -81,7 +81,7 @@ var STATUS=location.search.indexOf("falha")>=0?"falha":(location.search.indexOf(
 var ZAP="554991680422";  // WhatsApp do restaurante (confirmar)  // true quando o cardápio veio do banco (n8n)
 var BASE="https://boldsquid-n8n.cloudfy.live/webhook/app-carniel/";
 var API=BASE+"cardapio";
-var BUFFET_ID={};
+var BUFFET_ID={},EXTRAS_PERS=[];   // EXTRAS_PERS: itens que só aparecem nas marmitas do dia (não estão no buffet); também podem ser marcados na Personalizada
 
 /* ===== ESTADO ===== */
 var S={view:"home",modo:null,grupo:"ofertas",cart:[],sheet:null,end:{apelido:"",bairro:"Na cidade",rua:"",num:"",comp:""},pag:"Pix",troco:"",recado:"",talh:0,pedidos:[],enderecos:[],ultimo:null};
@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -242,6 +242,8 @@ function vSheet(){
  if(s.pers){
   h+='<div class="peq">Itens do buffet de hoje — marque o que quiser:</div>';
   BUFFET_HOJE.forEach(function(n,k){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(n)>=0?"checked":"")+' onchange="marcar(\''+n.replace(/'/g,"\\'")+'\')"> '+esc(n)+'</label>'});
+  if(EXTRAS_PERS.length){h+='<div class="peq" style="margin-top:12px"><b>Também disponíveis hoje</b> (vêm nas marmitas do dia — pode incluir aqui)</div>';
+   EXTRAS_PERS.forEach(function(e){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(e.nome)>=0?"checked":"")+' onchange="marcar(\''+e.nome.replace(/'/g,"\\'")+'\')"> '+esc(e.nome)+(e.de?' <span class="peq">('+esc(e.de)+')</span>':'')+'</label>'})}
  h+='<div class="peq" style="margin-top:12px"><b>Pessoas</b> (para quantas pessoas é esta marmita?)</div><div class="qty"><button onclick="mudaPes(-1)">−</button><span>'+s.pessoas+'</span><button onclick="mudaPes(1)">+</button></div>';
  }
  if(s.opcoes){h+='<div class="peq">Escolha:</div>';s.opcoes.forEach(function(o){h+='<label class="ck"><input type="radio" name="esc" '+(s.esc===o?'checked':'')+' onchange="S.sheet.esc=\''+o+'\'"> '+o+'</label>'})}
@@ -822,6 +824,11 @@ function vGerTempo(){
  h+='<div class="box"><b>Pedidos por hora</b>'+gerBarras((r.por_hora||[]).map(function(x){return gerJunta(x,{})}),[{k:"app",n:"App",c:"#0a7a3d"},{k:"gerente",n:"Gerente",c:"#0b4ea2"},{k:"fixos",n:"Fixos",c:"#f0a030"}],function(l){return l.h+"h"})+'</div>';
  return h+'</div>'}
 
+/* Etiqueta no Pedidos do dia: a observação cita um item que só vem nas marmitas (fora do buffet) e ele não foi marcado na personalizada */
+function gerNorm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function gerForaBuffet(p){var o=gerNorm(p.obs),it=gerNorm(p.itens),r=[];if(!o||!EXTRAS_PERS.length)return r;
+ EXTRAS_PERS.forEach(function(e){var nm=gerNorm(e.nome).replace(/^[0-9]+\s*/,""),w=nm.split(" ")[0];if(w.length<3)return;
+  if(new RegExp("(^|[^a-z])"+w).test(o)&&it.indexOf(nm)<0)r.push(e.nome.replace(/^[0-9]+\s*/,""))});return r}
 function vGerPedidos(){
  var g=gerE(),r=g.pd,h='<div class="pad">'+gerVoltar()+'<h2>Pedidos do dia</h2>'+gerAviso();
  h+='<input type="date" value="'+esc(g.pdData||"")+'" onchange="gerPedidos(this.value)">';
@@ -837,7 +844,7 @@ function vGerPedidos(){
   if(p.status==="FINALIZADO"&&!(Number(p.valor)>0))h+='<div style="display:flex;gap:6px;align-items:center;margin-top:6px" onclick="event.stopPropagation()"><span class="peq" style="flex:none">Valor R$</span><input inputmode="decimal" placeholder="0,00" value="'+esc(((g.pv||{})[p.id])||"")+'" oninput="gerPvIn('+p.id+',this.value)" onkeydown="if(event.key===\'Enter\')gerPedValor('+p.id+')" style="flex:1;min-width:0;margin:0;padding:8px;text-align:right"><button class="btn" style="width:auto;flex:none;margin:0;padding:8px 14px;font-size:14px" onclick="gerPedValor('+p.id+')">Salvar</button></div>';
   h+='<div style="font-size:15px">'+esc(p.cliente)+(p.status==="CANCELADO"?' <span class="chip" style="background:#f8d7da;color:#842029">cancelado</span>':'')+'</div>';
   if(p.itens)h+='<div class="peq">'+esc(p.itens)+'</div>';
-  if(p.obs){if(/cupom|nota fiscal|\bnf\b|nf-?e\b|cpf na nota/i.test(p.obs))h+='<div style="margin:3px 0"><span style="display:inline-block;font-size:12px;font-weight:bold;color:#7a3b00;background:#ffe4b8;border-radius:10px;padding:2px 8px">Pede cupom fiscal</span></div>';h+='<div class="peq">Obs: '+esc(p.obs)+'</div>'}
+  if(p.obs){if(/cupom|nota fiscal|\bnf\b|nf-?e\b|cpf na nota/i.test(p.obs))h+='<div style="margin:3px 0"><span style="display:inline-block;font-size:12px;font-weight:bold;color:#7a3b00;background:#ffe4b8;border-radius:10px;padding:2px 8px">Pede cupom fiscal</span></div>';var fb=gerForaBuffet(p);if(fb.length)h+='<div style="margin:3px 0"><span style="display:inline-block;font-size:12px;font-weight:bold;color:#7a3b00;background:#ffe4b8;border-radius:10px;padding:2px 8px">Obs cita item fora do buffet: '+esc(fb.join(", "))+'</span></div>';h+='<div class="peq">Obs: '+esc(p.obs)+'</div>'}
   h+='<div style="margin-top:4px">';
   if(p.forma)h+='<span class="chip">'+esc(p.forma)+'</span>';
   if(p.entrega)h+='<span class="chip">'+esc(p.entrega)+'</span>';
@@ -1067,6 +1074,7 @@ function aplicaApi(d){
  GRUPOS=G;
  if(d.buffet&&d.buffet.length)BUFFET_HOJE=d.buffet;
  (d.buffet_ids||[]).forEach(function(b){BUFFET_ID[b.nome]=b.id});
+ EXTRAS_PERS=(d.extras_pers||[]).filter(function(e){return e&&e.nome&&e.id&&!BUFFET_ID[e.nome]});EXTRAS_PERS.forEach(function(e){BUFFET_ID[e.nome]=e.id});
  if(d.preco_talher!=null&&!isNaN(Number(d.preco_talher)))PRECO_TALHER=Number(d.preco_talher);
  PRECO_KG=(d.preco_kg!=null&&Number(d.preco_kg)>0)?Number(d.preco_kg):null;
  var padrao=Number(d.taxa_padrao);if(isNaN(padrao))padrao=2;
