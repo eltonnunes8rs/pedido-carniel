@@ -68,7 +68,7 @@ var GRUPOS=[{"id": "ofertas", "nome": "Ofertas", "itens": [{"id": 1, "nome": "Bo
 var BUFFET_HOJE=["Arroz branco","Arroz integral","Feijão","Lentilha","Macarrão ao molho vermelho","Mandioca cozida","Fortaia","Farofa","Batatinha frita","Polenta sapecada","Ovo frito","Repolho e couve refogado","Radite refogado com bacon e ovo","Frango com creme de milho","Pizza doce","Pizza salgada","Bolinho de pão doce","Bolinho de pão","Banana frita","Chuleta / bife de gado na chapa","Filé de frango na chapa","Costelinha de porco frita","Carne de gado ao molho"];
 /* No teste: adicione ?fechado=1 no endereço para ver o app fechado */
 var ABERTO=location.search.indexOf("fechado")<0;
-var HORA=null,AGORA0=0,T0=0,SEM_CARD=false,ENTREGA_OK=true;   // horário vem do banco (horario_abre, horario_fecha, entrega_ate)
+var HORA=null,AGORA0=0,T0=0,SEM_CARD=false,SO_FIXAS=false,ENTREGA_OK=true;   // horário vem do banco (horario_abre, horario_fecha, entrega_ate)
 function minTxt(t){var p=String(t||"").split(":");return Number(p[0])*60+Number(p[1]||0)}
 function agoraTxt(){var m=(AGORA0+Math.floor((Date.now()-T0)/60000))%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
 function hr(){return HORA||{abre:"09:30",fecha:"13:30",entrega:"13:00"}}
@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1035,7 +1035,12 @@ function aplicaApi(d){
   G.push(o)});
  if(d.bebidas&&d.bebidas.length)G.push({id:"bebidas",nome:"Bebidas",itens:d.bebidas.map(function(b){return{id:"b"+b.id,nome:b.nome,preco:Number(b.preco),ref:{k:"prod",id:b.id}}})});
  if(d.horario&&d.agora){HORA={abre:d.horario.horario_abre||"00:00",fecha:d.horario.horario_fecha||"23:59",entrega:d.horario.entrega_ate||""};AGORA0=minTxt(d.agora);T0=Date.now()}
- if(G.length<3){SEM_CARD=true;GRUPOS=G;S.grupo=G[0].id;REAL=true;STATUS="ok";return}   // sem cardápio publicado hoje: não é falha, é dia sem cardápio
+ SO_FIXAS=false;SEM_CARD=false;
+ if(G.length<3){   // sem cardápio publicado hoje: não é falha. Se houver marmitas P/M/G (preço fixo), libera só elas até o cardápio sair
+  var mar=G.filter(function(g){return g.id==="marmitas"});
+  if(!mar.length){SEM_CARD=true;GRUPOS=G;S.grupo=G[0].id;REAL=true;STATUS="ok";return}
+  mar[0].aviso="O cardápio de hoje ainda não saiu. Por enquanto você já pode pedir marmita P, M ou G, com o buffet do dia. Ofertas, personalizada e bebidas aparecem aqui quando o cardápio for publicado.";
+  SO_FIXAS=true;G=mar}
  GRUPOS=G;
  if(d.buffet&&d.buffet.length)BUFFET_HOJE=d.buffet;
  (d.buffet_ids||[]).forEach(function(b){BUFFET_ID[b.nome]=b.id});
@@ -1047,6 +1052,10 @@ function aplicaApi(d){
 }
 function carregaCardapio(n){fetch(API).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(d){try{aplicaApi(d);try{track("abriu",{ref:new URLSearchParams(location.search).get("o")||"",aberto:ABERTO,logado:!!S.token})}catch(e){}render();checaAdmin();checaTel()}catch(e){console.log("API aplicar falhou",e);STATUS="falha";track("falha_cardapio",{motivo:"aplica: "+String(e&&e.message||e).slice(0,60)});render()}},function(e){if(n<1){setTimeout(function(){carregaCardapio(n+1)},1200);return}console.log("API falhou",e);STATUS="falha";track("falha_cardapio",{motivo:String(e&&e.message||e).slice(0,80),tentativas:n+1});render()})}
 if(STATUS==="carregando")try{carregaCardapio(0)}catch(e){STATUS="falha"}
+/* Enquanto só as marmitas fixas estão liberadas, confere de tempos em tempos se o cardápio do dia já saiu */
+function recarregaSeFixas(){if(!SO_FIXAS||document.hidden)return;fetch(API).then(function(r){return r.json()}).then(function(d){if(!SO_FIXAS)return;try{aplicaApi(d)}catch(e){return}if(!SO_FIXAS)render()}).catch(function(){})}
+setInterval(recarregaSeFixas,60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)recarregaSeFixas()});
 if(STATUS==="carregando")setTimeout(function(){if(STATUS==="carregando"){STATUS="falha";track("falha_cardapio",{motivo:"demora"});render()}},12000);
 
 render();
