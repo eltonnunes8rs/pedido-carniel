@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-03.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -705,6 +705,7 @@ function gerIr(t,modo){
  else if(t==="itens"){S.ac=S.ac||{};S.ac.sub="itens";aiCarrega()}
  else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
  else if(t==="pedidos")gerPedidos(g.pdData);
+ else if(t==="atendimento"){var aa=gerAtEstado();aa.tel8="";aa.conv=null;aa.busca="";aa.l=null;gerAtend();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000)}
  else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.busca="";gerClientes("")}
  else if(t==="relatorios")gerRel(g.dias);
  else if(t==="config")gerConfig();
@@ -778,6 +779,7 @@ var GER_ICO={
  cardapio:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/>',
  itens:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
  tempo:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+ atendimento:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',
  pedidos:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  clientes:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c3 .2 5 2.4 5 5.8"/>',
  acerto:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="15" r="1"/>',
@@ -785,7 +787,7 @@ var GER_ICO={
  relatorios:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'};
 function gerIco(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:#f6eaec;margin-bottom:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b2832" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(GER_ICO[n]||"")+'</svg></span>'}
 function vGerMenu(){
- var it=[["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
+ var it=[["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["atendimento","Atendimento"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
  var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
  it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:16px 8px 14px;border:1px solid #e3d5d8;border-radius:14px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold;box-shadow:0 1px 2px rgba(107,40,50,.08)">'+gerIco(x[0])+'<div>'+x[1]+'</div></button>'});
  h+='</div>';
@@ -843,6 +845,67 @@ function vGerPedidos(){
   h+='</div></div>'});
  return h+'</div>'}
 
+/* ===== Atendimento (etapa 1: só leitura) — conversas do WhatsApp dentro do Gerencial ===== */
+function gerAtEstado(){var g=gerE();return g.at||(g.at={l:null,busca:"",tel8:"",conv:null})}
+function gerAtend(sil){var a=gerAtEstado();
+ if(a.tel8){gerAtConv(a.tel8,sil);return}
+ gerPost("gerencial-atendimentos",{horas:72,busca:a.busca},function(r){a.l=r},sil)}
+function gerAtTick(){var a=gerAtEstado(),e=document.activeElement;
+ if(e&&e.id==="gatbusca")return;
+ if(a.tel8)gerAtConv(a.tel8,true);else gerAtend(true)}
+function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
+ gerPost("gerencial-conversa",{tel8:t8,limite:120},function(r){
+  var perto=(document.documentElement.scrollHeight-window.innerHeight-window.scrollY)<160,primeira=!a.conv||a.conv.tel8!==t8;
+  a.conv=r;
+  if(primeira||perto)setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60)},sil)}
+function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;gerE().erro="";gerE().msg="";gerAtConv(t8);window.scrollTo(0,0)}
+function gerAtFecha(){var a=gerAtEstado();a.tel8="";a.conv=null;gerE().erro="";render();window.scrollTo(0,0);gerAtend()}
+function gerAtBusca(){var e=document.getElementById("gatbusca"),a=gerAtEstado();a.busca=e?e.value:"";gerAtend()}
+var GER_AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_entendeu:["Robô não entendeu","#b36b00","#fff3d6"],aguardando:["Aguardando resposta","#b36b00","#fff3d6"]};
+function gerAtPill(m){var x=GER_AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
+function vGerAtend(){
+ var g=gerE(),a=gerAtEstado();
+ if(a.tel8)return vGerConv();
+ var r=a.l,h='<div class="pad">'+gerVoltar()+'<h2>Atendimento</h2>'+gerAviso();
+ h+='<div style="display:flex;gap:6px"><input id="gatbusca" placeholder="Nome ou telefone" value="'+esc(a.busca||"")+'" onkeydown="if(event.key===\'Enter\')gerAtBusca()"><button class="btn" style="width:auto;margin:6px 0;padding:10px 16px;font-size:15px" onclick="gerAtBusca()">Buscar</button></div>';
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ var L=r.conversas||[];
+ h+='<div class="peq" style="margin-bottom:8px">Últimos 3 dias · só leitura · atualiza sozinho a cada 30 s</div>';
+ if(r.precisam)h+='<div class="box" style="background:#fff8e6"><b>'+r.precisam+(r.precisam===1?" conversa precisa":" conversas precisam")+' de resposta</b><div class="peq">Elas aparecem primeiro, com a etiqueta.</div></div>';
+ L.forEach(function(c){
+  var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
+  h+='<div class="box" style="margin:8px 0;padding:10px;'+(precisa?"border-left:4px solid #b02a37;":"")+'" onclick="gerAtAbre(\''+esc(c.tel8)+'\')">'
+   +'<div class="linha" style="padding:0"><b>'+esc(c.nome||gerTel(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
+   +(c.nome?'<div class="peq">'+esc(gerTel(c.tel))+'</div>':'')
+   +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
+   +(precisa?'<div style="margin-top:6px">'+gerAtPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
+   +'</div>'});
+ if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
+ return h+'</div>'}
+function gerAtZap(c){var d=String(c.tel||"").replace(/\D/g,"");return d?'<a class="btn" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':""}
+function vGerConv(){
+ var g=gerE(),a=gerAtEstado(),c=a.conv,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtFecha()">‹ Atendimento</button>'+gerAviso();
+ if(!c)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ h+='<h2 style="margin-bottom:2px">'+esc(c.nome||gerTel(c.tel))+'</h2>';
+ h+='<div class="peq">'+esc(gerTel(c.tel))+'</div><div style="margin:6px 0">';
+ if(c.convenio)h+='<span class="chip">convênio</span>';
+ if(c.bloqueado)h+='<span class="chip" style="background:#fde8ea;color:#b02a37">bloqueado</span>';
+ if(c.humano)h+='<span class="chip">atendimento humano hoje</span>';
+ h+='</div>'+gerAtZap(c);
+ h+='<div class="peq" style="margin:10px 0 6px">Para responder, toque em "Abrir no WhatsApp". Aqui você só acompanha a conversa. Áudio, foto, arquivo e figurinha aparecem só como aviso.</div>';
+ var dia="";
+ (c.msgs||[]).forEach(function(m){
+  if(m.dia!==dia){dia=m.dia;h+='<div style="text-align:center;margin:12px 0 6px"><span class="peq" style="background:#f1eaeb;border-radius:10px;padding:2px 10px">'+esc(dia)+'</span></div>'}
+  var cli=m.dir==="CLIENTE",bot=m.dir==="BOT";
+  var bg=cli?"#fff":(bot?"#eef1f6":"#d9f2e3"),al=cli?"flex-start":"flex-end";
+  var txt=esc(m.texto).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
+  h+='<div style="display:flex;justify-content:'+al+';margin:4px 0"><div style="max-width:86%;background:'+bg+';border:1px solid #e3d5d8;border-radius:12px;padding:7px 10px;font-size:14px;word-break:break-word">'
+   +(bot?'<div style="font-size:11px;font-weight:bold;color:#5a6b86;margin-bottom:2px">Robô</div>':(cli?"":'<div style="font-size:11px;font-weight:bold;color:#0a7a3d;margin-bottom:2px">Você</div>'))
+   +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
+   +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
+ if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
+ h+='<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
  if(g.cli)return vGerCliente();
@@ -953,6 +1016,7 @@ function vAdmin(){
  if(t==="cardapio"||t==="itens")return '<div class="pad" style="padding-bottom:0">'+gerVoltar()+'</div>'+vAdCard();
  if(t==="tempo")return vGerTempo();
  if(t==="pedidos")return vGerPedidos();
+ if(t==="atendimento")return vGerAtend();
  if(t==="clientes")return vGerClientes();
  if(t==="relatorios")return vGerRel();
  if(t==="config")return vGerConfig();
