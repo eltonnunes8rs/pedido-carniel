@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1036,11 +1036,12 @@ function aplicaApi(d){
  if(d.bebidas&&d.bebidas.length)G.push({id:"bebidas",nome:"Bebidas",itens:d.bebidas.map(function(b){return{id:"b"+b.id,nome:b.nome,preco:Number(b.preco),ref:{k:"prod",id:b.id}}})});
  if(d.horario&&d.agora){HORA={abre:d.horario.horario_abre||"00:00",fecha:d.horario.horario_fecha||"23:59",entrega:d.horario.entrega_ate||""};AGORA0=minTxt(d.agora);T0=Date.now()}
  SO_FIXAS=false;SEM_CARD=false;
- if(G.length<3){   // sem cardápio publicado hoje: não é falha. Se houver marmitas P/M/G (preço fixo), libera só elas até o cardápio sair
-  var mar=G.filter(function(g){return g.id==="marmitas"});
-  if(!mar.length){SEM_CARD=true;GRUPOS=G;S.grupo=G[0].id;REAL=true;STATUS="ok";return}
-  mar[0].aviso="O cardápio de hoje ainda não saiu. Por enquanto você já pode pedir marmita P, M ou G, com o buffet do dia. Ofertas, personalizada e bebidas aparecem aqui quando o cardápio for publicado.";
-  SO_FIXAS=true;G=mar}
+ var semDia=!((d.ofertas&&d.ofertas.length)||(d.por_unidade&&d.por_unidade.length)||(d.buffet&&d.buffet.length));
+ if(semDia){   // sem cardápio publicado hoje: não é falha. Libera só o que tem preço fixo (marmitas P/M/G e bebidas) até o cardápio sair
+  var fx=G.filter(function(g){return g.id==="marmitas"||g.id==="bebidas"});
+  if(!fx.length){SEM_CARD=true;GRUPOS=G;S.grupo=G[0].id;REAL=true;STATUS="ok";return}
+  fx.forEach(function(g){g.aviso="O cardápio de hoje ainda não saiu. Por enquanto você já pode pedir marmita P, M ou G e bebidas, com o buffet do dia. Ofertas e personalizada aparecem aqui quando o cardápio for publicado."});
+  SO_FIXAS=true;G=fx}
  GRUPOS=G;
  if(d.buffet&&d.buffet.length)BUFFET_HOJE=d.buffet;
  (d.buffet_ids||[]).forEach(function(b){BUFFET_ID[b.nome]=b.id});
