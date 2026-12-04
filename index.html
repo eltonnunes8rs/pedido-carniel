@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -684,7 +684,7 @@ function render(){
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida."};
+var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -707,7 +707,7 @@ function gerIr(t,modo){
  else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="atendimento"){var aa=gerAtEstado();aa.tel8="";aa.conv=null;aa.busca="";aa.l=null;gerAtend();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000)}
- else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.busca="";gerClientes("")}
+ else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.cad=null;g.voltaAt=false;g.ednome=false;g.busca="";gerClientes("")}
  else if(t==="relatorios")gerRel(g.dias);
  else if(t==="config")gerConfig();
  render();window.scrollTo(0,0)}
@@ -729,7 +729,7 @@ function gerAbreCli(id,aviso){
  gerPost("gerencial-cliente",{cliente_id:id},function(r){g.cli=r;g.sel={};(r.pedidos||[]).forEach(function(p){if(p.aberto)g.sel[p.id]=true});if(aviso)g.erro=aviso;window.scrollTo(0,0)})}
 function gerTipo(t){var g=gerE(),c=g.cli&&g.cli.cliente;if(!c)return;
  gerPost("gerencial-cliente-tipo",{cliente_id:c.id,tipo:t},function(r){c.convenio=r.tipo==="CONVENIO";c.bloqueado=r.tipo==="BLOQUEADO";g.msg="Salvo: "+({NORMAL:"cliente normal",CONVENIO:"convênio",BLOQUEADO:"bloqueado"}[r.tipo]||r.tipo)+".";if(g.cl)g.cl=null},true)}
-function gerFechaCli(){var g=gerE();g.cli=null;g.conf=false;g.confDes=0;g.msg="";if(!g.cl)gerClientes("");else render()}
+function gerFechaCli(){var g=gerE();if(g.voltaAt){gerAtVolta();return}g.ednome=false;g.cli=null;g.conf=false;g.confDes=0;g.msg="";if(!g.cl)gerClientes("");else render()}
 function gerSel(id,v){var g=gerE();g.sel[id]=!!v;g.conf=false;var e=document.getElementById("gat");if(e)e.textContent=brl(gerAcertoTotal());var b=document.getElementById("gbtn");if(b)b.disabled=gerAcertoQtd()===0}
 function gerAcertoTotal(){var g=gerE(),t=0;((g.cli&&g.cli.pedidos)||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])t+=Number(p.valor)});return t}
 function gerAcertoQtd(){var g=gerE(),n=0;((g.cli&&g.cli.pedidos)||[]).forEach(function(p){if(p.aberto&&g.sel[p.id])n++});return n}
@@ -884,6 +884,25 @@ function vGerAtend(){
  if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
  return h+'</div>'}
 function gerAtZap(c){var d=String(c.tel||"").replace(/\D/g,"");return d?'<a class="btn" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':""}
+/* Atendimento -> cliente: cadastrar quem ainda não tem cadastro, ver o cliente e trocar o nome */
+function gerAtVolta(){var g=gerE(),a=gerAtEstado();g.cad=null;g.cli=null;g.ednome=false;g.voltaAt=false;g.msg="";g.erro="";g.tela="atendimento";gerPara();
+ gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000);
+ a.conv=null;render();gerAtConv(a.tel8);window.scrollTo(0,0)}
+function gerCadAbre(){var g=gerE(),c=gerAtEstado().conv;if(!c)return;g.cad={tel:c.tel};g.cli=null;g.cl=null;g.voltaAt=true;g.msg="";g.erro="";g.tela="clientes";render();window.scrollTo(0,0);setTimeout(function(){var e=document.getElementById("gcadnome");if(e)e.focus()},80)}
+function gerCadSalva(){var g=gerE(),e=document.getElementById("gcadnome"),n=e?e.value:"";
+ gerPost("gerencial-cliente-criar",{tel:g.cad.tel,nome:n},function(r){
+  var m={vinculado:"Telefone adicionado ao cliente que já estava cadastrado só pelo nome.",existia:"Esse telefone já estava cadastrado."}[r.como]||"Cliente cadastrado.";
+  g.cad=null;gerAbreCli(r.cliente_id);g.msg=m})}
+function gerVerCliente(id){var g=gerE();g.voltaAt=true;g.cad=null;g.ednome=false;g.tela="clientes";gerAbreCli(id)}
+function gerNomeEdita(){var g=gerE();g.ednome=true;render();setTimeout(function(){var e=document.getElementById("gnome");if(e){e.focus();e.select()}},80)}
+function gerNomeCancela(){var g=gerE();g.ednome=false;g.erro="";render()}
+function gerNomeSalva(){var g=gerE(),c=g.cli&&g.cli.cliente,e=document.getElementById("gnome");if(!c||!e)return;
+ gerPost("gerencial-cliente-nome",{cliente_id:c.id,nome:e.value},function(r){c.nome=r.nome;g.ednome=false;g.cl=null;g.msg="Nome alterado."})}
+function gerAtCli(c){return c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="gerVerCliente('+Number(c.cliente_id)+')">Ver cliente</button>':'<button class="btn sec" style="margin-top:0" onclick="gerCadAbre()">Cadastrar cliente</button>'}
+function vGerCadastro(){
+ var g=gerE(),h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtVolta()">‹ Voltar à conversa</button><h2>Novo cliente</h2><div class="peq">'+esc(gerTel(g.cad.tel))+'</div>'+gerAviso();
+ h+='<div class="box"><b>Nome do cliente</b><input id="gcadnome" maxlength="100" placeholder="Nome" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerCadSalva()"><button class="btn" onclick="gerCadSalva()">Cadastrar</button><div class="peq">Se já existir um cliente com esse nome cadastrado sem telefone, o telefone é colocado nele, sem duplicar.</div></div>';
+ return h+'</div>'}
 function vGerConv(){
  var g=gerE(),a=gerAtEstado(),c=a.conv,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtFecha()">‹ Atendimento</button>'+gerAviso();
  if(!c)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
@@ -892,7 +911,7 @@ function vGerConv(){
  if(c.convenio)h+='<span class="chip">convênio</span>';
  if(c.bloqueado)h+='<span class="chip" style="background:#fde8ea;color:#b02a37">bloqueado</span>';
  if(c.humano)h+='<span class="chip">atendimento humano hoje</span>';
- h+='</div>'+gerAtZap(c);
+ h+='</div>'+gerAtZap(c)+gerAtCli(c);
  h+='<div class="peq" style="margin:10px 0 6px">Para responder, toque em "Abrir no WhatsApp". Aqui você só acompanha a conversa. Áudio, foto, arquivo e figurinha aparecem só como aviso.</div>';
  var dia="";
  (c.msgs||[]).forEach(function(m){
@@ -909,6 +928,7 @@ function vGerConv(){
  return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
+ if(g.cad)return vGerCadastro();
  if(g.cli)return vGerCliente();
  var r=g.cl,ac=g.modo==="acerto",h='<div class="pad">'+gerVoltar()+'<h2>'+(ac?"Acerto":"Clientes")+'</h2>'+gerAviso();
  h+='<div style="display:flex;gap:6px"><input id="gbusca" placeholder="Nome ou telefone" value="'+esc(g.busca||"")+'" onkeydown="if(event.key===\'Enter\')gerBusca()"><button class="btn" style="width:auto;margin:6px 0;padding:10px 16px;font-size:15px" onclick="gerBusca()">Buscar</button></div>';
@@ -922,8 +942,10 @@ function vGerClientes(){
  return h+'</div>'}
 
 function vGerCliente(){
- var g=gerE(),r=g.cli,c=r.cliente,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerFechaCli()">‹ Voltar à lista</button>';
- h+='<h2>'+esc(c.nome)+'</h2><div class="peq">'+esc(gerTel(c.tel))+(c.bloqueado?' · <b style="color:#b02a37">bloqueado</b>':(c.convenio?' · convênio':''))+(c.endereco?' · '+esc(c.endereco):'')+'</div>'+gerAviso();
+ var g=gerE(),r=g.cli,c=r.cliente,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerFechaCli()">‹ '+(g.voltaAt?"Voltar à conversa":"Voltar à lista")+'</button>';
+ if(g.ednome)h+='<div style="display:flex;gap:6px;align-items:center;margin:8px 0"><input id="gnome" maxlength="100" value="'+esc(c.nome==="(sem nome)"?"":c.nome)+'" placeholder="Nome" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerNomeSalva()"><button class="btn" style="width:auto;margin:0;padding:10px 14px;font-size:15px" onclick="gerNomeSalva()">Salvar</button><button class="btn sec" style="width:auto;margin:0;padding:10px 14px;font-size:15px" onclick="gerNomeCancela()">Cancelar</button></div>';
+ else h+='<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:8px 0">'+esc(c.nome)+'</h2><button class="rm" aria-label="Alterar o nome" title="Alterar o nome" style="padding:6px" onclick="gerNomeEdita()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b2832" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div>';
+ h+='<div class="peq">'+esc(gerTel(c.tel))+(c.bloqueado?' · <b style="color:#b02a37">bloqueado</b>':(c.convenio?' · convênio':''))+(c.endereco?' · '+esc(c.endereco):'')+'</div>'+gerAviso();
  if(g.carr)h+='<p class="peq">Carregando…</p>';
  var tp=c.bloqueado?"BLOQUEADO":(c.convenio?"CONVENIO":"NORMAL");
  h+='<div class="box"><b>Tipo do cliente</b><select onchange="gerTipo(this.value)">'+[["NORMAL","Normal"],["CONVENIO","Convênio"],["BLOQUEADO","Bloqueado"]].map(function(x){return '<option value="'+x[0]+'"'+(tp===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join("")+'</select>'+(tp==="BLOQUEADO"?'<div class="peq" style="color:#b02a37">Ao abrir o app, esta pessoa vê a mensagem para falar com a gerência e não consegue pedir.</div>':'')+'</div>';
