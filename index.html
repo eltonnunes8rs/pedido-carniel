@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.11";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.12";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -863,6 +863,7 @@ function gerAtTick(){var a=gerAtEstado(),e=document.activeElement;
  if(a.tel8)gerAtConv(a.tel8,true);else gerAtend(true)}
 function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
  if(a.rb&&a.rb[t8])gerRoboLe(t8);
+ gerAtPed(t8);
  gerPost("gerencial-conversa",{tel8:t8,limite:120},function(r){
   if(a.tel8!==t8)return;
   var perto=(document.documentElement.scrollHeight-window.innerHeight-window.scrollY)<160,primeira=!a.conv||a.conv.tel8!==t8;
@@ -914,7 +915,7 @@ function gerRoboLe(t8){var a=gerAtEstado(),u=a.rb&&a.rb[t8];
   var x=msgs&&gerRoboAcha(msgs,u),tarde=!u.resp&&Date.now()-u.t>55000;
   if(x&&(x.resp!==u.resp||x.hora!==u.hora)){u.resp=x.resp;u.hora=x.hora}else if(tarde&&!u.tarde){u.tarde=true}else return;
   if(gerRoboNaTela(t8)&&!a.enviando)gerRoboRedesenha()})}
-function gerRoboEspera(t8){[2000,5000,9000,15000,25000,40000,60000].forEach(function(ms){setTimeout(function(){if(gerRoboNaTela(t8))gerRoboLe(t8)},ms)})}
+function gerRoboEspera(t8){[2000,5000,9000,15000,25000,40000,60000].forEach(function(ms){setTimeout(function(){if(gerRoboNaTela(t8)){gerRoboLe(t8);gerAtPed(t8)}},ms)})}
 /* classifica pela resposta; só diz que deu certo quando o texto do robô mostra isso */
 function gerRoboSit(u){
  var r=String(u.resp||"");
@@ -957,13 +958,43 @@ function gerRoboEnvia(){
 function gerTextoWa(t){return esc(t).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>")}
 function gerRoboCaixa(c){
  var a=gerAtEstado(),t8=a.tel8,indo=a.enviando==="ROBO:"+t8,m=a.roboMsg&&a.roboMsg.t8===t8?a.roboMsg:null,u=a.rb&&a.rb[t8];
- var h='<div class="box" style="margin-top:28px;padding:0;overflow:hidden;border:2px solid #2d4466;background:#e9eef7">'
+ var h='<div class="box" style="margin-top:12px;padding:0;overflow:hidden;border:2px solid #2d4466;background:#e9eef7">'
   +'<div style="background:#2d4466;color:#fff;padding:9px 12px"><b>COMANDO PARA O ROBÔ</b><div style="font-size:12px;opacity:.85">Lançar ou alterar pedido, frete, valor… O cliente não vê.</div></div><div style="padding:10px 12px">'
   +'<textarea id="gatrobo" rows="2" maxlength="1500" placeholder="'+esc("Ex.: Pedidos "+(c.nome||"Maria")+" 1 m")+'" style="width:100%;box-sizing:border-box;font:inherit;font-family:monospace;padding:10px;background:#fff;border:2px solid #8fa3c4;border-radius:6px;margin:0 0 6px;resize:vertical" oninput="gerRoboRasc(this.value)"'+(indo?" disabled":"")+'>'+esc((a.rascRobo&&a.rascRobo[t8])||"")+'</textarea>'
   +'<button class="btn" style="margin-top:0;background:#2d4466;border-color:#2d4466" onclick="gerRoboEnvia()"'+(a.enviando?" disabled":"")+'>'+(indo?"Enviando…":"Enviar ao robô")+'</button>';
  if(m)h+='<div class="peq" style="color:#b02a37;font-weight:bold">'+esc(m.m)+'</div>';
  if(u)h+=gerRoboTarja(u);
  return h+'</div></div>'}
+/* Pedidos de hoje do cliente, logo abaixo das duas caixas */
+function gerAtPed(t8){var a=gerAtEstado();
+ post("gerencial-pedidos-dia",{token:S.token,data:""}).then(function(r){
+  if(!r||!r.ok||a.tel8!==t8)return;
+  var id=a.conv&&a.conv.tel8===t8?a.conv.cliente_id:null,L=r.pedidos||[],novo=JSON.stringify(L.filter(function(p){return !id||String(p.cliente_id)===String(id)}));
+  var mudou=!a.ped||a.ped.t8!==t8||a.ped.txt!==novo;
+  a.ped={t8:t8,txt:novo,L:L};
+  if(mudou&&gerRoboNaTela(t8)&&!a.enviando)gerRoboRedesenha()
+ }).catch(function(){})}
+function gerAtPedidos(c){
+ var a=gerAtEstado(),h='<div class="box" style="margin-top:14px;padding:10px"><b>Pedidos de hoje deste cliente</b>';
+ if(!c.cliente_id)return h+'<div class="peq">Cadastre o cliente para ver os pedidos aqui.</div></div>';
+ if(!a.ped||a.ped.t8!==a.tel8)return h+'<div class="peq">Carregando…</div></div>';
+ var L=a.ped.L.filter(function(p){return String(p.cliente_id)===String(c.cliente_id)});
+ if(!L.length)return h+'<div class="peq">Nenhum pedido hoje.</div></div>';
+ L.forEach(function(p){
+  var canc=p.status==="CANCELADO";
+  h+='<div style="border-top:1px solid #eee;padding:8px 0 2px;margin-top:6px'+(canc?";opacity:.55":"")+'">'
+   +'<div class="linha" style="padding:0"><span><b style="font-size:17px">nº '+esc(p.n==null?"-":p.n)+'</b> · '+esc(p.hora)+'</span><b>'+(Number(p.valor)>0?brl(Number(p.valor)):"sem valor")+'</b></div>';
+  if(p.itens)h+='<div style="font-size:14px">'+esc(p.itens)+'</div>';
+  if(p.obs)h+='<div class="peq">Obs: '+esc(p.obs)+'</div>';
+  h+='<div style="margin-top:4px">';
+  if(canc)h+='<span class="chip" style="background:#f8d7da;color:#842029">cancelado</span>';
+  else if(p.status!=="FINALIZADO")h+='<span class="chip">'+esc(String(p.status||"").toLowerCase())+'</span>';
+  if(p.forma)h+='<span class="chip">'+esc(p.forma)+'</span>';
+  if(p.entrega)h+='<span class="chip">'+esc(p.entrega)+'</span>';
+  if(p.pago)h+='<span class="chip ok">pago</span>';
+  if(p.status==="FINALIZADO"&&p.impressao)h+=p.impressao==="IMPRESSO"?'<span class="chip ok">impresso</span>':'<span class="chip" style="background:#f8d7da;color:#842029">não imprimiu</span>';
+  h+='</div></div>'});
+ return h+'</div>'}
 function gerAtResp(c){
  var a=gerAtEstado(),indo=a.enviando===a.tel8,m=a.respMsg&&a.respMsg.t8===a.tel8?a.respMsg:null;
  var h='<div class="box" style="margin-top:14px;padding:0;overflow:hidden;border:2px solid #1c7c46">'
@@ -1035,7 +1066,7 @@ function vGerConv(){
    +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
- h+=gerAtResp(c)+gerRoboCaixa(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ h+=gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
  return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
