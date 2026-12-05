@@ -64,6 +64,14 @@
   .coz-b{flex:0 0 auto;width:32%;min-width:110px;max-width:220px;border:0;border-radius:14px;background:#0a7a3d;color:#fff;font-weight:bold;font-size:20px;padding:30px 6px;cursor:pointer}
   .coz-b.sec{background:#fff;color:#6b2832;border:2px solid #6b2832;font-size:16px;padding:16px 6px}
   .coz-b:disabled{opacity:.5}
+  .ent-sel{flex:0 0 auto;width:30px;height:30px;accent-color:#0a7a3d}
+  .ent-pg{font-size:17px;font-weight:bold;margin-top:8px}
+  .ent-end{font-size:17px;margin-top:8px}
+  .ent-bts{flex:0 0 auto;width:32%;min-width:104px;max-width:220px;display:flex;flex-direction:column;gap:8px}
+  .ent-bts .coz-b{width:100%;max-width:none;min-width:0}
+  .ent-bts .coz-b.alt{background:#0b4ea2;font-size:16px;padding:18px 6px}
+  .coz-ab.q button{font-size:15px;padding:12px 2px}
+  @media (max-width:480px){.coz-c.ent{flex-wrap:wrap}.coz-c.ent .ent-bts{width:100%;max-width:none;flex-direction:row}.coz-c.ent .ent-bts .coz-b{flex:1;padding:16px 6px}}
   .coz-ab{display:flex;gap:8px;margin:10px 0}
   .coz-ab button{flex:1;padding:14px 4px;border:0;border-bottom:4px solid #ddd;background:none;font-size:18px;color:#666}
   .coz-ab button.on{border-color:#6b2832;color:#6b2832;font-weight:bold}
@@ -186,7 +194,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-05.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-05.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -732,13 +740,13 @@ function render(){
  var q=S.cart.reduce(function(a,l){return a+l.qtd},0);
  if(v==="menu"&&q>0&&!S.sheet){var tb=totais(S.cart,0);tb.sub+=valTalh();h+='<div class="barra" onclick="ir(\'checkout\')"><span>🛒 '+q+(q===1?" item":" itens")+'</span><b>Fechar pedido</b><span>'+brl(tb.sub)+(tb.pend?'<small>+ pesagem</small>':'')+'</span></div>'}
  if(S.sheet)h+=vSheet();
- document.body.classList.toggle("larga",v==="admin"&&S.admin&&gerE().tela==="cozinha");
+ document.body.classList.toggle("larga",v==="admin"&&S.admin&&(gerE().tela==="cozinha"||gerE().tela==="entregas"));
  $("#app").innerHTML=h;centraAba();
  var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);if(S.bloqueado)tabs=S.admin?[["home","Início"],["admin","Gerencial"]]:[];
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+(t[0]==="admin"?atbHtml():"")+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
+var GER_ERR={sem_permissao:"Sem permissão.",ja_saiu:"Esse pedido já saiu. Para desfazer, use Voltar na tela Entregas.",pedido_andou:"Esse pedido já mudou em outra tela. Atualizei a lista, confira.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -759,6 +767,7 @@ function gerIr(t,modo){
  if(t==="cardapio"){S.ac=S.ac||{};S.ac.sub="dia";acCarrega(S.ac.data)}
  else if(t==="itens"){S.ac=S.ac||{};S.ac.sub="itens";aiCarrega()}
  else if(t==="cozinha"){cozEntra()}
+ else if(t==="entregas"){entEntra()}
  else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="atendimento"){var aa=gerAtEstado();aa.tel8="";aa.conv=null;aa.busca="";aa.l=null;gerAtend();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000)}
@@ -832,6 +841,7 @@ function gerAviso(){var g=gerE(),h="";
 function gerNum(n,rot,cor){var t=String(n),fs=t.length>9?15:t.length>6?18:t.length>4?22:26;return '<div style="flex:1 1 110px;min-width:0;text-align:center;padding:10px 4px;border:1px solid #ddd;border-radius:10px;overflow:hidden"><div style="font-size:'+fs+'px;font-weight:bold;white-space:nowrap;color:'+(cor||"#6b2832")+'">'+esc(t)+'</div><div class="peq">'+esc(rot)+'</div></div>'}
 
 var GER_ICO={
+ entregas:'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
  cozinha:'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',
  cardapio:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/>',
  itens:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
@@ -844,7 +854,7 @@ var GER_ICO={
  relatorios:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'};
 function gerIco(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:#f6eaec;margin-bottom:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b2832" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(GER_ICO[n]||"")+'</svg></span>'}
 function vGerMenu(){
- var it=[["cozinha","Cozinha"],["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["atendimento","Atendimento"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
+ var it=[["cozinha","Cozinha"],["entregas","Entregas"],["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["atendimento","Atendimento"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
  var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
  it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:16px 8px 14px;border:1px solid #e3d5d8;border-radius:14px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold;box-shadow:0 1px 2px rgba(107,40,50,.08);position:relative">'+(x[0]==="atendimento"?atbHtml():"")+gerIco(x[0])+'<div>'+x[1]+'</div></button>'});
  h+='</div>';
@@ -1271,7 +1281,8 @@ function cozCartao(p,pronta){
  (p.itens||[]).forEach(function(i){h+='<div class="coz-i">'+esc(i)+'</div>'});
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
  var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"}[p.aviso];
- h+='<div class="peq" style="margin-top:6px">Pedido às '+esc(p.hora||"")+(pronta?' · pronta às '+esc(p.pronta_hora||"")+(av?' · '+av:''):'')+'</div></div>';
+ h+='<div class="peq" style="margin-top:6px">Pedido às '+esc(p.hora||"")+(pronta?' · pronta às '+esc(p.pronta_hora||"")+(av?' · '+av:''):'')+(pronta&&p.saiu_hora?' · saiu às '+esc(p.saiu_hora):'')+(pronta&&p.chamado_hora?' · chamado para buscar às '+esc(p.chamado_hora):'')+(pronta&&p.entregue_hora?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora):'')+'</div></div>';
+ if(pronta&&(p.saiu_hora||p.chamado_hora||p.entregue_hora))return h+'</div>';
  var d=c.env[p.id]?' disabled':'',arg=p.id+",'"+String(n).replace(/[^0-9-]/g,"")+"'";
  return h+(pronta?'<button class="coz-b sec"'+d+' onclick="cozDesfaz('+arg+')">Voltar</button>':'<button class="coz-b"'+d+' onclick="cozPronta('+arg+')">PRONTA ✅</button>')+'</div>'}
 function vGerCozinha(){
@@ -1279,7 +1290,7 @@ function vGerCozinha(){
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p><button class="btn sec" onclick="cozLe(false)">Tentar de novo</button></div>';
  var on=r.aviso_ativo;
  h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"cozChave(false)":"cozPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
- if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada PRONTA, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="cozChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="cozPergunta(false)">Cancelar</button></div></div>';
+ if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada PRONTA, SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="cozChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="cozPergunta(false)">Cancelar</button></div></div>';
  var pr=r.preparar||[],pt=r.prontas||[];
  h+='<div class="coz-ab"><button class="'+(c.aba==="preparar"?"on":"")+'" onclick="cozAba(\'preparar\')">A preparar ('+pr.length+')</button><button class="'+(c.aba==="prontas"?"on":"")+'" onclick="cozAba(\'prontas\')">Prontas ('+pt.length+')</button></div>';
  h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
@@ -1289,11 +1300,113 @@ function vGerCozinha(){
  l.forEach(function(p){h+=cozCartao(p,c.aba==="prontas")});
  if(c.u&&Date.now()<c.u.fim)h+='<div class="coz-barra"><span id="cozbt">'+esc(cozTxtBarra(c.u))+'</span><button onclick="cozDesfaz('+c.u.id+',\''+String(c.u.n).replace(/[^0-9-]/g,"")+'\')">Desfazer</button></div>';
  return h+'</div>'}
+/* ===== GERENCIAL > Entregas (fase 2): para sair / na rua / retirada / entregues ===== */
+var ENT_REL=null;
+function entE(){var g=gerE();return g.ent||(g.ent={d:null,aba:"para_sair",vistos:null,u:null,env:{},sel:{},liga:false,fila:false})}
+function entAqui(){return S.view==="admin"&&!!S.admin&&gerE().tela==="entregas"}
+function entEntra(){
+ var c=entE();c.d=null;c.aba="para_sair";c.vistos=null;c.u=null;c.env={};c.sel={};c.liga=false;c.fila=false;
+ try{var A=window.AudioContext||window.webkitAudioContext;if(A){COZ_SOM=COZ_SOM||new A();COZ_SOM.resume()}}catch(e){}
+ cozTela();entLe(false);
+ gerTimer=setInterval(function(){if(entAqui())entLe(true);else gerPara()},15000);
+ if(!ENT_REL)ENT_REL=setInterval(entRelogio,1000)}
+document.addEventListener("visibilitychange",function(){try{if(!document.hidden&&entAqui()){cozTela();entLe(true)}}catch(e){}});
+function entLe(sil){gerPost("gerencial-cozinha",{},function(r){
+ var c=entE(),novo=false,v={};
+ (r.para_sair||[]).concat(r.retirada||[]).forEach(function(p){if(c.vistos&&!c.vistos[p.id])novo=true;v[p.id]=1});
+ (r.na_rua||[]).concat(r.entregues||[]).forEach(function(p){v[p.id]=1});
+ var s={};(r[c.aba]||[]).forEach(function(p){if(c.sel[p.id])s[p.id]=1});
+ c.d=r;c.vistos=v;c.sel=s;if(novo)cozApito()},sil)}
+function entAba(a){var c=entE();c.aba=a;c.sel={};render();window.scrollTo(0,0)}
+function entMarca(id,v){var c=entE();if(v)c.sel[id]=1;else delete c.sel[id];render()}
+/* manda um pedido por vez; o aviso ao cliente sai pelo n8n cerca de 1 minuto depois */
+function entFaz(acao,lista){
+ var c=entE(),g=gerE();if(c.fila)return;c.fila=true;g.msg="";lista.forEach(function(p){c.env[p.id]=1});render();
+ var feitos=[],avisos=[],jaAv=[],erro="",i=0;
+ function fim(){
+  c.fila=false;lista.forEach(function(p){delete c.env[p.id];delete c.sel[p.id]});
+  if(acao==="voltar"){c.u=null;if(feitos.length)g.msg=(feitos.length===1?"Nº "+feitos[0].n+" voltou.":feitos.length+" pedidos voltaram.")+(jaAv.length?" Atenção: o cliente já tinha recebido o aviso (nº "+jaAv.join(", ")+").":"")}
+  else if(feitos.length)c.u={acao:acao,l:feitos,avisos:avisos,fim:Date.now()+60000};
+  if(erro)g.msg=erro+(g.msg?" "+g.msg:"");
+  if(entAqui())entLe(true)}
+ function um(){
+  if(i>=lista.length)return fim();
+  var p=lista[i++];
+  post("gerencial-cozinha-acao",{token:S.token,acao:acao,pedido_id:p.id}).then(function(r){
+   if(gerExpirou(r)){c.fila=false;return}
+   if(r&&r.ok){feitos.push(p);avisos.push(r.aviso);if(r.ja_avisado)jaAv.push(p.n)}else erro="Nº "+p.n+": "+(GER_ERR[r&&r.erro]||"não consegui gravar.");
+   um()}).catch(function(){erro="Não consegui falar com o servidor. Confira a lista antes de tentar de novo.";fim()})}
+ um()}
+function entPedido(id){var r=entE().d||{},a=[].concat(r.para_sair||[],r.na_rua||[],r.retirada||[],r.entregues||[]);for(var i=0;i<a.length;i++)if(a[i].id===id)return {id:id,n:a[i].n!=null?a[i].n:"-",ret:a[i].tipo==="RETIRADA"||!!a[i].chamado_hora};return {id:id,n:"-"}}
+function entUm(acao,id){entFaz(acao,[entPedido(id)])}
+function entVarios(acao){var c=entE(),l=(c.d&&c.d[c.aba]||[]).filter(function(p){return c.sel[p.id]}).map(function(p){return entPedido(p.id)});if(l.length)entFaz(acao,l)}
+function entDesfaz(){var u=entE().u;if(u)entFaz("voltar",u.l)}
+function entTxtBarra(u){
+ var s=Math.max(0,Math.ceil((u.fim-Date.now())/1000)),um=u.l.length===1;
+ var q=um?"Nº "+u.l[0].n:u.l.length+" pedidos";
+ var f=u.acao==="saiu"?(um?" saiu":" saíram"):u.acao==="buscar"?" chamado para buscar":u.l.every(function(p){return p.ret})?(um?" retirado":" retirados"):(um?" entregue":" entregues");
+ if(u.acao==="entregue")return q+f+".";
+ var p=u.avisos.filter(function(a){return a==="PENDENTE"}).length,sf=u.avisos.filter(function(a){return a==="SEM_FONE"}).length;
+ var av=p?"Aviso sai em "+s+" s":sf===u.avisos.length?"Sem telefone, sem aviso":u.avisos.every(function(a){return a==="DESLIGADO"})?"Aviso desligado":"Sem novo aviso";
+ if(p&&sf)av+=" ("+sf+" sem telefone)";
+ return q+f+". "+av}
+function entRelogio(){
+ if(!entAqui()){clearInterval(ENT_REL);ENT_REL=null;return}
+ var u=entE().u,e=document.getElementById("entbt");if(!u)return;
+ if(Date.now()>=u.fim){entE().u=null;render();return}
+ if(e)e.textContent=entTxtBarra(u)}
+function entPagto(p,rua){
+ if(p.pago)return ["✅ JÁ PAGO","#0a6b33"];
+ var v=Number(p.valor)>0?brl(Number(p.valor)):"";
+ if(p.a_pesar)v=v?v+" + pesagem":"valor da pesagem";
+ if(p.frete_combinar)v=(v?v+" + ":"")+"frete a combinar";
+ if(p.forma==="CONVENIO")return ["Convênio, não receber","#555"];
+ if(p.forma==="DINHEIRO")return ["💵 Receber "+(v||"(valor não informado)")+" em dinheiro"+(Number(p.troco)>0?" · troco para "+brl(Number(p.troco)):""),"#8a4b00"];
+ if(p.forma==="CARTAO")return ["💳 Cobrar "+(v||"(valor não informado)")+" no cartão"+(rua?" · levar maquininha":""),"#8a4b00"];
+ if(p.forma==="PIX")return ["PIX "+v+" · conferir se pagou","#0b4ea2"];
+ return ["Pagamento não informado"+(v?" · "+v:""),"#555"]}
+function entCartao(p,aba){
+ var c=entE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['SEM INFORMAÇÃO','#eee','#555'];
+ var n=p.n!=null?p.n:"-",d=c.env[p.id]||c.fila?' disabled':'',id=Number(p.id),h='<div class="coz-c ent">';
+ if(aba==="para_sair"||aba==="na_rua")h+='<input type="checkbox" class="ent-sel" aria-label="Marcar o pedido '+esc(n)+'"'+(c.sel[p.id]?' checked':'')+' onchange="entMarca('+id+',this.checked)">';
+ h+='<div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+'</div>';
+ (p.itens||[]).forEach(function(i){h+='<div class="coz-i">'+esc(i)+'</div>'});
+ if(p.tipo!=="RETIRADA"&&!p.chamado_hora){if(p.endereco)h+='<div class="ent-end">📍 '+esc(p.endereco)+'</div>';else if(p.tipo==="ENTREGA")h+='<div class="ent-end">📍 Sem endereço no pedido</div>'}
+ if(aba!=="entregues"){var pg=entPagto(p,aba!=="retirada");h+='<div class="ent-pg" style="color:'+pg[1]+'">'+esc(pg[0])+'</div>'}
+ if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
+ var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"};
+ var a=p.saiu_hora||p.chamado_hora?av[p.aviso2]:av[p.aviso];
+ h+='<div class="peq" style="margin-top:6px">Pronta às '+esc(p.pronta_hora||"")+(p.saiu_hora?' · saiu às '+esc(p.saiu_hora):'')+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
+ function b(rot,acao,cls){return '<button class="coz-b'+(cls?' '+cls:'')+'"'+d+' onclick="entUm(\''+acao+'\','+id+')">'+rot+'</button>'}
+ if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"?b("PODE VIR BUSCAR","buscar","alt"):'');
+ else if(aba==="na_rua")h+=b("ENTREGUE ✅","entregue")+b("Voltar","voltar","sec");
+ else if(aba==="retirada")h+=b("RETIRADO ✅","entregue")+(p.chamado_hora?b("Voltar","voltar","sec"):'');
+ else h+=b("Voltar","voltar","sec");
+ return h+'</div></div>'}
+function vGerEntregas(){
+ var g=gerE(),c=entE(),r=c.d,h='<div class="pad" style="padding-bottom:90px">'+gerVoltar()+'<h2>🛵 Entregas</h2>'+gerAviso();
+ if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p><button class="btn sec" onclick="entLe(false)">Tentar de novo</button></div>';
+ if(!r.para_sair)return h+'<div class="aviso">Falta rodar o SQL 48 no banco para esta tela funcionar.</div></div>';
+ var on=r.aviso_ativo;
+ h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"entChave(false)":"entPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
+ if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada PRONTA, SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="entChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="entPergunta(false)">Cancelar</button></div></div>';
+ h+='<div class="coz-ab q">'+[["para_sair","Para sair"],["na_rua","Na rua"],["retirada","Retirada"],["entregues","Entregues"]].map(function(a){return '<button class="'+(c.aba===a[0]?"on":"")+'" onclick="entAba(\''+a[0]+'\')">'+a[1]+' ('+(r[a[0]]||[]).length+')</button>'}).join("")+'</div>';
+ h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
+ var l=r[c.aba]||[];
+ if(!l.length)h+='<p class="peq" style="text-align:center;margin-top:24px">'+{para_sair:"Nenhum pedido pronto esperando para sair.",na_rua:"Nenhum pedido na rua.",retirada:"Nenhum pedido esperando retirada.",entregues:"Nada entregue ainda hoje."}[c.aba]+'</p>';
+ l.forEach(function(p){h+=entCartao(p,c.aba)});
+ var q=l.filter(function(p){return c.sel[p.id]}).length;
+ if(q)h+='<div class="coz-barra"><span>'+q+(q===1?" marcado":" marcados")+'</span><button style="background:#0a7a3d;color:#fff"'+(c.fila?' disabled':'')+' onclick="entVarios(\''+(c.aba==="na_rua"?"entregue":"saiu")+'\')">'+(c.aba==="na_rua"?"ENTREGUE ":"SAIU com ")+(q===1?"o marcado":"os "+q)+'</button></div>';
+ else if(c.u&&Date.now()<c.u.fim)h+='<div class="coz-barra"><span id="entbt">'+esc(entTxtBarra(c.u))+'</span><button'+(c.fila?' disabled':'')+' onclick="entDesfaz()">Desfazer</button></div>';
+ return h+'</div>'}
+function entChave(v){var c=entE();c.liga=false;gerPost("gerencial-cozinha-acao",{acao:"chave",ativo:v},function(r){if(c.d)c.d.aviso_ativo=r.aviso_ativo;gerE().msg=r.aviso_ativo?"Aviso ao cliente LIGADO.":"Aviso ao cliente desligado."},true)}
+function entPergunta(v){entE().liga=v;render()}
 function vAdmin(){
  var g=gerE(),t=g.tela;
  if(t==="menu")return vGerMenu();
  if(t==="cardapio"||t==="itens")return '<div class="pad" style="padding-bottom:0">'+gerVoltar()+'</div>'+vAdCard();
  if(t==="cozinha")return vGerCozinha();
+ if(t==="entregas")return vGerEntregas();
  if(t==="tempo")return vGerTempo();
  if(t==="pedidos")return vGerPedidos();
  if(t==="atendimento")return vGerAtend();
