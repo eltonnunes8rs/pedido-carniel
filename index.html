@@ -166,7 +166,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.14";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.15";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -369,7 +369,7 @@ function finalizar(){
  }).catch(function(){S.enviando=false;alert(msgErro());render()});
 }
 function concluir(num,t,pix){
- var p={id:num,itens:S.cart.slice(),modo:S.modo,end:S.modo==="Entrega"?JSON.parse(JSON.stringify(S.end)):null,pag:S.pag,troco:S.troco,talh:S.talh,sub:t.sub,taxa:t.taxa,total:t.total,pend:t.pend,status:"Recebido",pix:pix||null,quando:new Date().toISOString()};
+ var p={id:num,itens:S.cart.slice(),modo:S.modo,end:S.modo==="Entrega"?JSON.parse(JSON.stringify(S.end)):null,pag:S.pag,troco:S.troco,talh:S.talh,recado:String(S.recado||"").trim().slice(0,300),sub:t.sub,taxa:t.taxa,total:t.total,pend:t.pend,status:"Recebido",pix:pix||null,quando:new Date().toISOString()};
  if(p.end){var ja=S.enderecos.some(function(e){return e.rua===p.end.rua&&e.num===p.end.num&&e.bairro===p.end.bairro});if(!ja)S.enderecos.push(JSON.parse(JSON.stringify(p.end)));salvaEndBanco(p.end)}
  S.pedidos.unshift(p);S.ultimo=p;S.cart=[];S.recado="";salvar();ir("done");window.scrollTo(0,0);
 }
@@ -486,6 +486,7 @@ function vDone(){
  if(p.pend)h+='<div class="peq">+ Personalizada(s) a pesar</div>';
  if(p.pag==="Dinheiro"&&p.troco)h+='<div class="peq">Troco para '+esc(p.troco)+'</div>';
  h+='</div>';
+ if(p.recado)h+='<div class="box" style="text-align:left;background:#fff3cd;border-color:#e0b84c"><b>📝 Seu recado</b><div style="font-size:16px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p.recado)+'</div></div>';
  var x=vPix(p);if(x)h+='<div style="text-align:left">'+x+'</div>';
  return h+'<button class="btn sec" onclick="ir(\'pedidos\')">Ver meus pedidos</button><div class="peq">Você vai receber uma cópia no WhatsApp.</div></div>';
 }
