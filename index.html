@@ -186,7 +186,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-05.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-05.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1267,7 +1267,7 @@ function cozRelogio(){
  if(e)e.textContent=cozTxtBarra(u)}
 function cozCartao(p,pronta){
  var c=cozE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['SEM INFORMAÇÃO','#eee','#555'];
- var n=p.n!=null?p.n:"-",h='<div class="coz-c"><div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+'</div>';
+ var n=p.n!=null?p.n:"-",h='<div class="coz-c"><div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+(p.impresso===false?'<span class="coz-tag" style="background:#e5262f;color:#fff">NÃO IMPRESSO</span>':'')+'</div>';
  (p.itens||[]).forEach(function(i){h+='<div class="coz-i">'+esc(i)+'</div>'});
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
  var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"}[p.aviso];
