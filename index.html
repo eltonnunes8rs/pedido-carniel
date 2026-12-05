@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -853,7 +853,7 @@ function vGerPedidos(){
   h+='</div></div>'});
  return h+'</div>'}
 
-/* ===== Atendimento — conversas do WhatsApp dentro do Gerencial (etapa 2: responder pelo app) ===== */
+/* ===== Atendimento — conversas do WhatsApp dentro do Gerencial (etapa 3: linha do robô) ===== */
 function gerAtEstado(){var g=gerE();return g.at||(g.at={l:null,busca:"",tel8:"",conv:null})}
 function gerAtend(sil){var a=gerAtEstado();
  if(a.tel8){gerAtConv(a.tel8,sil);return}
@@ -862,7 +862,10 @@ function gerAtTick(){var a=gerAtEstado(),e=document.activeElement;
  if(e&&(e.id==="gatbusca"||e.id==="gatresp"))return;
  if(a.tel8)gerAtConv(a.tel8,true);else gerAtend(true)}
 function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
- gerPost("gerencial-conversa",{tel8:t8,limite:120},function(r){
+ var robo=t8==="ROBO";
+ gerPost(robo?"gerencial-robo-conversa":"gerencial-conversa",robo?{limite:80}:{tel8:t8,limite:120},function(r){
+  if(a.tel8!==t8)return;
+  if(robo)r.tel8=t8;
   var perto=(document.documentElement.scrollHeight-window.innerHeight-window.scrollY)<160,primeira=!a.conv||a.conv.tel8!==t8;
   a.conv=r;
   if(primeira||perto)setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60)},sil)}
@@ -870,22 +873,51 @@ function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;gerE().erro="";gerE().msg
 function gerAtFecha(){var a=gerAtEstado();a.tel8="";a.conv=null;gerE().erro="";render();window.scrollTo(0,0);gerAtend()}
 function gerAtRasc(v){var a=gerAtEstado();a.rasc=a.rasc||{};a.rasc[a.tel8]=v}
 function gerAtNovoId(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)}
-function gerAtEnvia(){
- var a=gerAtEstado(),t8=a.tel8,e=document.getElementById("gatresp"),txt=String(e?e.value:"").trim();
+function gerAtEnvia(rapido){
+ var a=gerAtEstado(),t8=a.tel8,robo=t8==="ROBO",e=document.getElementById("gatresp"),txt=String(rapido||(e?e.value:"")).trim(),rasc=e?e.value:"";
  if(a.enviando)return;
  a.respMsg=null;
  if(!txt){a.respMsg={t8:t8,erro:true,m:"Escreva a mensagem."};render();return}
- gerAtRasc(txt);
+ gerAtRasc(rapido?rasc:txt);
  if(!a.env||a.env.t8!==t8||a.env.txt!==txt)a.env={t8:t8,txt:txt,id:gerAtNovoId()};
  a.enviando=t8;render();
  function falha(m){a.enviando="";a.respMsg={t8:t8,erro:true,m:m};render()}
- post("gerencial-responder",{token:S.token,tel8:t8,texto:txt,envio_id:a.env.id}).then(function(r){
+ post(robo?"gerencial-robo-enviar":"gerencial-responder",{token:S.token,tel8:t8,texto:txt,envio_id:a.env.id}).then(function(r){
   if(gerExpirou(r)){a.enviando="";return}
   if(!r||!r.ok){falha(GER_ERR[r&&r.erro]||GER_ERR.envio_falhou);return}
-  a.enviando="";a.env=null;if(a.rasc)delete a.rasc[t8];a.l=null;
+  a.enviando="";a.env=null;if(a.rasc&&!rapido)delete a.rasc[t8];a.l=null;
   a.respMsg={t8:t8,m:r.ja?"Essa mensagem já tinha sido enviada.":"Enviada."};
-  if(gerE().tela==="atendimento"&&a.tel8===t8){a.conv=null;render();gerAtConv(t8)}else render()
+  if(gerE().tela==="atendimento"&&a.tel8===t8){a.conv=null;render();gerAtConv(t8);if(robo)gerRoboEspera()}else render()
  }).catch(function(){falha(GER_ERR.envio_falhou)})}
+/* Atendimento -> linha do robô: o que se escreve aqui vale como a conversa "mensagens para mim" do restaurante */
+function gerRoboEspera(){[3000,7000,14000,25000].forEach(function(ms){setTimeout(function(){var a=gerAtEstado(),e=document.activeElement;if(S.view==="admin"&&gerE().tela==="atendimento"&&a.tel8==="ROBO"&&!a.enviando&&!(e&&e.id==="gatresp"))gerAtConv("ROBO",true)},ms)})}
+function gerRoboAbre(inicio){var a=gerAtEstado();if(inicio){a.rasc=a.rasc||{};a.rasc.ROBO=inicio}a.respMsg=null;gerAtAbre("ROBO");
+ if(inicio)setTimeout(function(){var e=document.getElementById("gatresp");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},700)}
+function gerRoboPedido(){var c=gerAtEstado().conv;gerRoboAbre("Pedidos "+((c&&c.nome)?c.nome+" ":""))}
+function gerRoboPoe(t){gerAtRasc(t);var e=document.getElementById("gatresp");if(e){e.value=t;e.focus();e.setSelectionRange(t.length,t.length)}}
+function gerTextoWa(t){return esc(t).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").replace(/\n/g,"<br>")}
+function vGerRobo(){
+ var g=gerE(),a=gerAtEstado(),c=a.conv,indo=a.enviando==="ROBO",m=a.respMsg&&a.respMsg.t8==="ROBO"?a.respMsg:null;
+ var h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtFecha()">‹ Atendimento</button><h2 style="margin-bottom:2px">Robô (comandos)</h2><div class="peq">Vale o mesmo que escrever no WhatsApp do restaurante. Lá continua funcionando.</div>'+gerAviso();
+ if(!c)h+='<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p>';
+ else{var dia="";
+  (c.msgs||[]).forEach(function(x){
+   if(x.dia!==dia){dia=x.dia;h+='<div style="text-align:center;margin:12px 0 6px"><span class="peq" style="background:#f1eaeb;border-radius:10px;padding:2px 10px">'+esc(dia)+'</span></div>'}
+   var bot=x.dir==="ROBO";
+   h+='<div style="display:flex;justify-content:'+(bot?"flex-start":"flex-end")+';margin:4px 0"><div style="max-width:90%;background:'+(bot?"#eef1f6":"#d9f2e3")+';border:1px solid #e3d5d8;border-radius:12px;padding:7px 10px;font-size:14px;word-break:break-word">'
+    +'<div style="font-size:11px;font-weight:bold;color:'+(bot?"#5a6b86":"#0a7a3d")+';margin-bottom:2px">'+(bot?"Robô":"Você")+'</div>'
+    +'<div'+(x.midia?' style="font-style:italic;color:#555"':'')+'>'+gerTextoWa(x.texto)+'</div>'
+    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(x.hora)+'</div></div></div>'});
+  if(!(c.msgs||[]).length)h+='<p class="peq">Ainda não há comandos registrados. Escreva o primeiro abaixo.</p>';
+ }
+ var dis=a.enviando?" disabled":"";
+ h+='<div class="box" style="margin-top:14px"><b>Comando</b>'
+  +'<textarea id="gatresp" rows="3" maxlength="1500" placeholder="Ex.: Pedidos Maria 1 m" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #e3d5d8;border-radius:10px;margin:6px 0;resize:vertical" oninput="gerAtRasc(this.value)"'+(indo?" disabled":"")+'>'+esc((a.rasc&&a.rasc.ROBO)||"")+'</textarea>'
+  +'<button class="btn" style="margin-top:0" onclick="gerAtEnvia()"'+dis+'>'+(indo?"Enviando…":"Enviar")+'</button>';
+ if(m)h+='<div class="peq" style="color:'+(m.erro?"#b02a37":"#0a7a3d")+';font-weight:bold">'+esc(m.m)+'</div>';
+ h+='<div style="display:flex;gap:6px"><button class="btn sec" style="margin-top:6px" onclick="gerAtEnvia(\'confirma\')"'+dis+'>Confirma</button><button class="btn sec" style="margin-top:6px" onclick="gerAtEnvia(\'cancela\')"'+dis+'>Cancela</button></div>'
+  +'<div style="display:flex;gap:6px"><button class="btn sec" style="margin-top:6px" onclick="gerRoboPoe(\'Pedidos \')">Pedidos…</button><button class="btn sec" style="margin-top:6px" onclick="gerRoboPoe(\'ajuda\')">Ajuda</button></div></div>';
+ return h+'<button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button></div>'}
 function gerAtResp(c){
  var a=gerAtEstado(),indo=a.enviando===a.tel8,m=a.respMsg&&a.respMsg.t8===a.tel8?a.respMsg:null;
  var h='<div class="box" style="margin-top:14px"><b>Responder</b>'
@@ -898,9 +930,11 @@ var GER_AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_ente
 function gerAtPill(m){var x=GER_AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
 function vGerAtend(){
  var g=gerE(),a=gerAtEstado();
+ if(a.tel8==="ROBO")return vGerRobo();
  if(a.tel8)return vGerConv();
  var r=a.l,h='<div class="pad">'+gerVoltar()+'<h2>Atendimento</h2>'+gerAviso();
  h+='<div style="display:flex;gap:6px"><input id="gatbusca" placeholder="Nome ou telefone" value="'+esc(a.busca||"")+'" onkeydown="if(event.key===\'Enter\')gerAtBusca()"><button class="btn" style="width:auto;margin:6px 0;padding:10px 16px;font-size:15px" onclick="gerAtBusca()">Buscar</button></div>';
+ h+='<div class="box" style="margin:8px 0;padding:12px;border-left:4px solid #5a6b86" onclick="gerRoboAbre()"><b>Robô (comandos)</b><div class="peq">Lançar pedidos, confirmar, cancelar e pedir ajuda</div></div>';
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
  var L=r.conversas||[];
  h+='<div class="peq" style="margin-bottom:8px">Últimos 3 dias · atualiza sozinho a cada 30 s</div>';
@@ -943,7 +977,7 @@ function vGerConv(){
  if(c.convenio)h+='<span class="chip">convênio</span>';
  if(c.bloqueado)h+='<span class="chip" style="background:#fde8ea;color:#b02a37">bloqueado</span>';
  if(c.humano)h+='<span class="chip">atendimento humano hoje</span>';
- h+='</div>'+gerAtZap(c)+gerAtCli(c);
+ h+='</div>'+gerAtZap(c)+gerAtCli(c)+'<button class="btn sec" style="margin-top:0" onclick="gerRoboPedido()">Lançar pedido</button>';
  h+='<div class="peq" style="margin:10px 0 6px">Para responder, escreva no fim da conversa. Áudio, foto, arquivo e figurinha aparecem só como aviso: para ver ou ouvir, toque em "Abrir no WhatsApp".</div>';
  var dia="";
  (c.msgs||[]).forEach(function(m){
