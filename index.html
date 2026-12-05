@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -686,7 +686,7 @@ function render(){
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar."};
+var GER_ERR={sem_permissao:"Sem permissão.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -853,13 +853,13 @@ function vGerPedidos(){
   h+='</div></div>'});
  return h+'</div>'}
 
-/* ===== Atendimento (etapa 1: só leitura) — conversas do WhatsApp dentro do Gerencial ===== */
+/* ===== Atendimento — conversas do WhatsApp dentro do Gerencial (etapa 2: responder pelo app) ===== */
 function gerAtEstado(){var g=gerE();return g.at||(g.at={l:null,busca:"",tel8:"",conv:null})}
 function gerAtend(sil){var a=gerAtEstado();
  if(a.tel8){gerAtConv(a.tel8,sil);return}
  gerPost("gerencial-atendimentos",{horas:72,busca:a.busca},function(r){a.l=r},sil)}
 function gerAtTick(){var a=gerAtEstado(),e=document.activeElement;
- if(e&&e.id==="gatbusca")return;
+ if(e&&(e.id==="gatbusca"||e.id==="gatresp"))return;
  if(a.tel8)gerAtConv(a.tel8,true);else gerAtend(true)}
 function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
  gerPost("gerencial-conversa",{tel8:t8,limite:120},function(r){
@@ -868,6 +868,31 @@ function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
   if(primeira||perto)setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60)},sil)}
 function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;gerE().erro="";gerE().msg="";gerAtConv(t8);window.scrollTo(0,0)}
 function gerAtFecha(){var a=gerAtEstado();a.tel8="";a.conv=null;gerE().erro="";render();window.scrollTo(0,0);gerAtend()}
+function gerAtRasc(v){var a=gerAtEstado();a.rasc=a.rasc||{};a.rasc[a.tel8]=v}
+function gerAtNovoId(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)}
+function gerAtEnvia(){
+ var a=gerAtEstado(),t8=a.tel8,e=document.getElementById("gatresp"),txt=String(e?e.value:"").trim();
+ if(a.enviando)return;
+ a.respMsg=null;
+ if(!txt){a.respMsg={t8:t8,erro:true,m:"Escreva a mensagem."};render();return}
+ gerAtRasc(txt);
+ if(!a.env||a.env.t8!==t8||a.env.txt!==txt)a.env={t8:t8,txt:txt,id:gerAtNovoId()};
+ a.enviando=t8;render();
+ function falha(m){a.enviando="";a.respMsg={t8:t8,erro:true,m:m};render()}
+ post("gerencial-responder",{token:S.token,tel8:t8,texto:txt,envio_id:a.env.id}).then(function(r){
+  if(gerExpirou(r)){a.enviando="";return}
+  if(!r||!r.ok){falha(GER_ERR[r&&r.erro]||GER_ERR.envio_falhou);return}
+  a.enviando="";a.env=null;if(a.rasc)delete a.rasc[t8];a.l=null;
+  a.respMsg={t8:t8,m:r.ja?"Essa mensagem já tinha sido enviada.":"Enviada."};
+  if(gerE().tela==="atendimento"&&a.tel8===t8){a.conv=null;render();gerAtConv(t8)}else render()
+ }).catch(function(){falha(GER_ERR.envio_falhou)})}
+function gerAtResp(c){
+ var a=gerAtEstado(),indo=a.enviando===a.tel8,m=a.respMsg&&a.respMsg.t8===a.tel8?a.respMsg:null;
+ var h='<div class="box" style="margin-top:14px"><b>Responder</b>'
+  +'<textarea id="gatresp" rows="3" maxlength="1500" placeholder="Escreva a mensagem" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #e3d5d8;border-radius:10px;margin:6px 0;resize:vertical" oninput="gerAtRasc(this.value)"'+(indo?" disabled":"")+'>'+esc((a.rasc&&a.rasc[a.tel8])||"")+'</textarea>'
+  +'<button class="btn" style="margin-top:0" onclick="gerAtEnvia()"'+(a.enviando?" disabled":"")+'>'+(indo?"Enviando…":"Enviar")+'</button>';
+ if(m)h+='<div class="peq" style="color:'+(m.erro?"#b02a37":"#0a7a3d")+';font-weight:bold">'+esc(m.m)+'</div>';
+ return h+'<div class="peq">Vai pelo WhatsApp do restaurante, só texto.</div></div>'}
 function gerAtBusca(){var e=document.getElementById("gatbusca"),a=gerAtEstado();a.busca=e?e.value:"";gerAtend()}
 var GER_AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_entendeu:["Robô não entendeu","#b36b00","#fff3d6"],aguardando:["Aguardando resposta","#b36b00","#fff3d6"]};
 function gerAtPill(m){var x=GER_AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
@@ -878,7 +903,7 @@ function vGerAtend(){
  h+='<div style="display:flex;gap:6px"><input id="gatbusca" placeholder="Nome ou telefone" value="'+esc(a.busca||"")+'" onkeydown="if(event.key===\'Enter\')gerAtBusca()"><button class="btn" style="width:auto;margin:6px 0;padding:10px 16px;font-size:15px" onclick="gerAtBusca()">Buscar</button></div>';
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
  var L=r.conversas||[];
- h+='<div class="peq" style="margin-bottom:8px">Últimos 3 dias · só leitura · atualiza sozinho a cada 30 s</div>';
+ h+='<div class="peq" style="margin-bottom:8px">Últimos 3 dias · atualiza sozinho a cada 30 s</div>';
  if(r.precisam)h+='<div class="box" style="background:#fff8e6"><b>'+r.precisam+(r.precisam===1?" conversa precisa":" conversas precisam")+' de resposta</b><div class="peq">Elas aparecem primeiro, com a etiqueta.</div></div>';
  L.forEach(function(c){
   var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
@@ -919,7 +944,7 @@ function vGerConv(){
  if(c.bloqueado)h+='<span class="chip" style="background:#fde8ea;color:#b02a37">bloqueado</span>';
  if(c.humano)h+='<span class="chip">atendimento humano hoje</span>';
  h+='</div>'+gerAtZap(c)+gerAtCli(c);
- h+='<div class="peq" style="margin:10px 0 6px">Para responder, toque em "Abrir no WhatsApp". Aqui você só acompanha a conversa. Áudio, foto, arquivo e figurinha aparecem só como aviso.</div>';
+ h+='<div class="peq" style="margin:10px 0 6px">Para responder, escreva no fim da conversa. Áudio, foto, arquivo e figurinha aparecem só como aviso: para ver ou ouvir, toque em "Abrir no WhatsApp".</div>';
  var dia="";
  (c.msgs||[]).forEach(function(m){
   if(m.dia!==dia){dia=m.dia;h+='<div style="text-align:center;margin:12px 0 6px"><span class="peq" style="background:#f1eaeb;border-radius:10px;padding:2px 10px">'+esc(dia)+'</span></div>'}
@@ -931,7 +956,7 @@ function vGerConv(){
    +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
- h+='<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ h+=gerAtResp(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
  return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
