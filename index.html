@@ -162,7 +162,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.10";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.11";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -922,7 +922,7 @@ function gerRoboSit(u){
  if(/responda\s+\*?confirma\b|para confirmar/i.test(r.slice(-300)))return ["Falta confirmar: confira e escreva confirma (ou cancela)","#8a5300","#fff3d6"];
  var ini=r.slice(0,220);
  if(/^\s*(⚠|⛔)|não (achei|encontrei|entendi|consegui|havia|foi possível)/i.test(ini))return ["Não foi feito","#b02a37","#fde8ea"];
- if(/✅|(lançad|gravad|atualizad|cadastrad|cancelad|alterad|confirmad|salv)[oa]/i.test(ini))return ["Feito","#0a6b33","#dcf3e4"];
+ if(/✅|(foi|foram) para a cozinha|(lançad|gravad|atualizad|cadastrad|cancelad|alterad|confirmad|salv)[oa]/i.test(ini))return ["Feito","#0a6b33","#dcf3e4"];
  return ["Robô respondeu (confira abaixo)","#2d4466","#e3e9f3"]}
 function gerRoboVerMais(){var a=gerAtEstado(),u=a.rb&&a.rb[a.tel8];if(u){u.aberto=!u.aberto;render()}}
 function gerRoboTarja(u){
