@@ -194,7 +194,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-05.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-05.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1071,6 +1071,29 @@ function gerAtResp(c){
 function gerAtBusca(){var e=document.getElementById("gatbusca"),a=gerAtEstado();a.busca=e?e.value:"";gerAtend()}
 var GER_AT_MOT={pediu_atendente:["Pediu atendente","#b02a37","#fde8ea"],nao_entendeu:["Robô não entendeu","#b36b00","#fff3d6"],aguardando:["Aguardando resposta","#b36b00","#fff3d6"]};
 function gerAtPill(m){var x=GER_AT_MOT[m];return x?'<span style="display:inline-block;font-size:12px;font-weight:bold;color:'+x[1]+';background:'+x[2]+';border-radius:10px;padding:2px 8px">'+x[0]+'</span>':""}
+/* 👍 Encerrar: a última palavra passa a ser do restaurante; o cliente recebe o joinha na mensagem dele */
+function gerAtJoBt(t8,ts,rotulo,grande){var a=gerAtEstado(),indo=a.joinha===t8;
+ return '<button class="btn sec" style="margin:0;'+(grande?"":"width:auto;flex:none;padding:8px 14px;font-size:14px")+'" onclick="event.stopPropagation();gerAtJoinha(\''+esc(t8)+'\','+(Number(ts)||0)+')"'+(a.joinha?" disabled":"")+'>'+(indo?"Encerrando…":rotulo)+'</button>'}
+function gerAtJoAviso(t8){var a=gerAtEstado(),m=a.joMsg;
+ if(!m||Date.now()-m.t>15000||(t8&&m.t8!==t8))return "";
+ return '<div class="peq" style="font-weight:bold;margin:6px 0;color:'+(m.erro?"#b02a37":"#0a7a3d")+'">'+esc(m.m)+'</div>'}
+function gerAtEncerra(c){var M=c.msgs||[],u=M[M.length-1];
+ if(c.encerrado_ate==null)return "";
+ var mostra=u&&u.dir==="CLIENTE"&&Number(u.ts)>=Number(c.encerrado_ate);
+ return (mostra?'<div style="margin-top:12px">'+gerAtJoBt(c.tel8,u.ts,"👍 Encerrar conversa (não precisa responder)",true)+'</div>':'')+gerAtJoAviso(c.tel8)}
+function gerAtJoinha(t8,ts){var a=gerAtEstado();
+ if(a.joinha)return;
+ a.joinha=t8;a.joMsg=null;render();
+ function fim(m,erro){a.joinha="";a.joMsg={t8:t8,m:m,erro:erro,t:Date.now()};
+  if(S.view==="admin"&&gerE().tela==="atendimento"){render();gerAtend(true)}}
+ post("gerencial-encerrar",{token:S.token,tel8:t8,ts:ts}).then(function(r){
+  if(gerExpirou(r)){a.joinha="";return}
+  if(!r||!r.ok){fim(GER_ERR[r&&r.erro]||"Não consegui encerrar.",true);return}
+  if(a.l)(a.l.conversas||[]).forEach(function(x){if(x.tel8===t8&&x.precisa==="true"){x.precisa="false";x.motivo=null;a.l.precisam=Math.max(0,a.l.precisam-1)}});
+  if(a.conv&&a.conv.tel8===t8)a.conv.encerrado_ate=Number(ts)+1;
+  fim(r.joinha?"Encerrada. O cliente recebeu o 👍.":"Encerrada (sem o 👍 no WhatsApp).",false);
+  setTimeout(atConta,1500)
+ }).catch(function(){fim("Não consegui falar com o servidor.",true)})}
 function vGerAtend(){
  var g=gerE(),a=gerAtEstado();
  if(a.tel8)return vGerConv();
@@ -1079,6 +1102,7 @@ function vGerAtend(){
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
  var L=r.conversas||[];
  h+='<div class="peq" style="margin-bottom:8px">Últimos 3 dias · atualiza sozinho a cada 30 s</div>';
+ h+=gerAtJoAviso("");
  if(r.precisam)h+='<div class="box" style="background:#fff8e6"><b>'+r.precisam+(r.precisam===1?" conversa precisa":" conversas precisam")+' de resposta</b><div class="peq">Elas aparecem primeiro, com a etiqueta.</div></div>';
  L.forEach(function(c){
   var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
@@ -1086,7 +1110,7 @@ function vGerAtend(){
    +'<div class="linha" style="padding:0"><b>'+esc(c.nome||gerTel(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
    +(c.nome?'<div class="peq">'+esc(gerTel(c.tel))+'</div>':'')
    +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
-   +(precisa?'<div style="margin-top:6px">'+gerAtPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>':'')
+   +(precisa?'<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div>'+gerAtPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>'+(r.pode_encerrar?gerAtJoBt(c.tel8,c.ts,"👍 Encerrar",false):'')+'</div>':'')
    +'</div>'});
  if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
  return h+'</div>'}
@@ -1131,7 +1155,7 @@ function vGerConv(){
    +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
- h+=gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ h+=gerAtEncerra(c)+gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
  return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
