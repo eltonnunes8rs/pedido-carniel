@@ -166,7 +166,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.13";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.14";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -371,7 +371,7 @@ function finalizar(){
 function concluir(num,t,pix){
  var p={id:num,itens:S.cart.slice(),modo:S.modo,end:S.modo==="Entrega"?JSON.parse(JSON.stringify(S.end)):null,pag:S.pag,troco:S.troco,talh:S.talh,sub:t.sub,taxa:t.taxa,total:t.total,pend:t.pend,status:"Recebido",pix:pix||null,quando:new Date().toISOString()};
  if(p.end){var ja=S.enderecos.some(function(e){return e.rua===p.end.rua&&e.num===p.end.num&&e.bairro===p.end.bairro});if(!ja)S.enderecos.push(JSON.parse(JSON.stringify(p.end)));salvaEndBanco(p.end)}
- S.pedidos.unshift(p);S.ultimo=p;S.cart=[];S.recado="";salvar();ir("done");
+ S.pedidos.unshift(p);S.ultimo=p;S.cart=[];S.recado="";salvar();ir("done");window.scrollTo(0,0);
 }
 /* ===== Login por código no WhatsApp ===== */
 function vLogin(){
@@ -471,8 +471,23 @@ function copiaTexto(p){
  return l.join("\n");
 }
 function vDone(){
- var p=S.ultimo;
- return '<header>Pedido enviado ✅</header><div class="pad"><h2>Pedido #'+p.id+' recebido</h2><p>Já está no sistema e na impressora da cozinha. Você vai receber uma cópia no WhatsApp:</p><pre>'+esc(copiaTexto(p))+'</pre>'+vPix(p)+'<button class="btn" onclick="ir(\'pedidos\')">Ver meus pedidos</button></div>';
+ var p=S.ultimo,h='<header>Pedido enviado ✅</header><div class="pad" style="text-align:center">';
+ h+='<div style="width:96px;height:96px;margin:6px auto 8px;border-radius:50%;background:#0a7a3d;color:#fff;font-size:60px;line-height:96px">✓</div>';
+ h+='<div style="font-size:28px;font-weight:bold;color:#0a7a3d;line-height:1.2">PEDIDO RECEBIDO!</div><div style="font-size:20px;margin:6px 0 12px">Pedido <b>#'+esc(p.id)+'</b></div>';
+ h+='<div style="background:#dff5e6;border-radius:12px;padding:14px;font-size:17px;line-height:1.4">Ele <b>já chegou na cozinha</b>.<br>Não precisa mandar de novo no WhatsApp.</div>';
+ h+='<div class="box" style="text-align:left;margin-top:14px">';
+ p.itens.forEach(function(i){
+  var d=[];if(i.marcados&&i.marcados.length)d.push(i.marcados.join(", "));if(i.pers)d.push(pesTxt(i));if(i.obs)d.push("Obs: "+i.obs);
+  h+='<div class="linha" style="gap:10px"><span>'+i.qtd+'x '+esc(i.nome)+'</span><span style="white-space:nowrap">'+(i.preco==null?'a pesar':brl(i.preco*i.qtd))+'</span></div>'+(d.length?'<div class="peq">'+esc(d.join(" • "))+'</div>':'')});
+ if(p.talh>0)h+='<div class="linha"><span>'+p.talh+'x Talheres</span></div>';
+ if(p.modo==="Entrega")h+='<div class="linha"><span>Entrega</span><span>'+(p.end.bairro===COMBINAR?'a combinar':brl(p.taxa))+'</span></div><div class="peq">'+esc(p.end.rua+", "+p.end.num+(p.end.comp?" - "+p.end.comp:"")+" - "+p.end.bairro)+'</div>';
+ else h+='<div class="peq">Retirada no restaurante</div>';
+ h+='<div class="linha tot" style="gap:10px"><span>Total · '+esc(p.pag)+'</span><span style="white-space:nowrap">'+brl(p.total)+'</span></div>';
+ if(p.pend)h+='<div class="peq">+ Personalizada(s) a pesar</div>';
+ if(p.pag==="Dinheiro"&&p.troco)h+='<div class="peq">Troco para '+esc(p.troco)+'</div>';
+ h+='</div>';
+ var x=vPix(p);if(x)h+='<div style="text-align:left">'+x+'</div>';
+ return h+'<button class="btn sec" onclick="ir(\'pedidos\')">Ver meus pedidos</button><div class="peq">Você vai receber uma cópia no WhatsApp.</div></div>';
 }
 function vPix(p){
  var x=p.pix;if(!x||!x.codigo)return"";
