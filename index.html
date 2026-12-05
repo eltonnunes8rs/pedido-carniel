@@ -54,6 +54,11 @@
   .box{border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0}
   pre{white-space:pre-wrap;background:#f1f8f1;border:1px solid #bfe0bf;border-radius:8px;padding:12px;font-size:14px;margin:8px 0}
   .peq{font-size:12px;color:#777}
+  .grec{border:2px solid #e0a82e;border-radius:12px;overflow:hidden;background:#fff3cd;margin:26px 0 18px}
+  .grec-t{background:#e0a82e;color:#3a2a00;font-weight:bold;font-size:16px;padding:11px 12px}
+  .grec-t span{font-weight:normal;font-size:12px}
+  .grec-c{padding:6px 12px}
+  .grec-c textarea{background:#fff;border-color:#e0a82e}
   .rm{color:#6b2832;background:none;border:0;font-size:13px;padding:0}
   .logo{width:38px;height:38px;border-radius:50%;margin-right:10px;vertical-align:middle;background:#fff}
   .barra{position:fixed;left:0;right:0;bottom:44px;max-width:480px;margin:0 auto;background:#f0a030;color:#3a1218;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;font-size:16px;cursor:pointer;z-index:4;box-shadow:0 -2px 8px rgba(0,0,0,.25)}
@@ -166,7 +171,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-04.15";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-04.16";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -313,7 +318,7 @@ function vCheckout(){
  h+=S.convenio?'<h2>Pagamento</h2><div class="peq">Seu pedido fica na conta do convênio.</div>':'<h2>Pagamento (na entrega/retirada)</h2>';
  (S.convenio?["Convênio"]:["Pix","Cartão","Dinheiro"]).forEach(function(p){h+='<label class="ck"><input type="radio" name="pag" '+(S.pag===p?"checked":"")+' onchange="S.pag=\''+p+'\';render()"> '+p+'</label>'});
  if(S.pag==="Dinheiro")h+='<input placeholder="Troco para quanto? (opcional)" value="'+esc(S.troco)+'" oninput="S.troco=this.value;salvar()">';
- h+='<h2>Recado sobre o pedido <span class="peq" style="font-weight:normal">(opcional)</span></h2><textarea rows="2" maxlength="300" placeholder="Se precisar de algo a mais, escreva aqui" oninput="S.recado=this.value;salvar()">'+esc(S.recado||"")+'</textarea>';
+ h+='<div class="grec"><div class="grec-t">📝 Recado sobre o pedido <span>(opcional)</span></div><div class="grec-c"><textarea rows="3" maxlength="300" placeholder="Se precisar de algo a mais, escreva aqui" oninput="S.recado=this.value;salvar()">'+esc(S.recado||"")+'</textarea></div></div>';
  var t=totCart();
  h+='<div class="box"><div class="linha"><span>Itens</span><span>'+brl(t.sub)+'</span></div>'+(S.modo==="Entrega"?'<div class="linha"><span>Taxa de entrega</span><span>'+(combinar()?"a combinar":brl(t.taxa))+'</span></div>':'')+
  '<div class="linha tot"><span>Total</span><span>'+brl(t.total)+(combinar()?' + frete':'')+'</span></div>'+(t.pend?'<div class="peq">Mais o valor das Personalizadas, definido na pesagem. Você recebe o valor no WhatsApp.</div>':'')+'</div>';
