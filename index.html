@@ -194,7 +194,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-06.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-06.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1238,7 +1238,7 @@ function gerPesqBox(){
 /* ===== Configurações (só admin): liga/desliga e valores. Cada mudança avisa o grupo da equipe ===== */
 function gerConfig(){gerPost("gerencial-config-ler",{},function(r){gerE().cfg=r.itens||{}})}
 function gerCfgSalva(k,v){var g=gerE();g.msg="";
- gerPost("gerencial-config-salvar",{chave:k,valor:v},function(r){g.cfg=g.cfg||{};g.cfg[k]=r.valor;g.msg=r.mudou?"Salvo: "+r.rotulo+". A equipe foi avisada no grupo.":"Sem mudança."},true)}
+ gerPost("gerencial-config-salvar",{chave:k,valor:v},function(r){g.cfg=g.cfg||{};g.cfg[k]=r.valor_cru!=null?r.valor_cru:r.valor;g.msg=r.mudou?"Salvo: "+r.rotulo+". A equipe foi avisada no grupo.":"Sem mudança."},true)}
 function gerCfgSw(k,l,dica){var c=gerE().cfg||{},on=String(c[k]||"").toUpperCase()==="SIM";
  return '<div class="linha" style="align-items:center;padding:8px 0"><span style="flex:1;min-width:0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'</span><button onclick="gerCfgSalva(\''+k+'\',\''+(on?"NAO":"SIM")+'\')" aria-pressed="'+on+'" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;background:'+(on?"#0a7a3d":"#bbb")+';position:relative"><span style="position:absolute;top:3px;'+(on?"right":"left")+':3px;width:24px;height:24px;border-radius:50%;background:#fff"></span></button></div>'}
 function gerCfgOp(k,l,ops,dica){var c=gerE().cfg||{},a=String(c[k]||"").toUpperCase(),h='<div style="padding:8px 0"><b>'+l+'</b>'+(dica?'<div class="peq">'+dica+'</div>':'')+'<div style="margin-top:6px">';
@@ -1246,6 +1246,15 @@ function gerCfgOp(k,l,ops,dica){var c=gerE().cfg||{},a=String(c[k]||"").toUpperC
  return h+'</div></div>'}
 function gerCfgIn(k,l,tipo,suf){var c=gerE().cfg||{},v=c[k]==null?"":c[k];
  return '<div class="linha" style="align-items:center;padding:6px 0;gap:6px"><span style="flex:1;min-width:0"><b>'+l+'</b></span><input id="cfg_'+k+'" '+(tipo==="time"?'type="time"':'type="text" inputmode="decimal"')+' value="'+esc(v)+'" style="width:92px;text-align:center">'+(suf?'<span class="peq">'+suf+'</span>':'')+'<button class="btn" style="width:auto;flex:none;margin:0;padding:6px 12px;font-size:14px" onclick="gerCfgSalvaIn(\''+k+'\')">Salvar</button></div>'}
+var DIAS_NOME=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+function gerCfgDia(d){var c=gerE().cfg||{},f=String(c.dias_fechados_semana==null?"":c.dias_fechados_semana).split(",").filter(function(x){return x!==""}),i=f.indexOf(String(d));
+ if(i>=0)f.splice(i,1);else f.push(String(d));
+ if(f.length>=7){var g=gerE();g.msg="";g.erro="Precisa ficar pelo menos um dia com atendimento.";render();return}
+ f.sort();gerCfgSalva("dias_fechados_semana",f.join(","))}
+function gerCfgDias(){var c=gerE().cfg||{},f=String(c.dias_fechados_semana==null?"":c.dias_fechados_semana).split(","),h='<div style="padding:6px 0"><b>Dias de atendimento</b><div class="peq">Toque para abrir ou fechar o dia. Os horários abaixo valem para todos os dias abertos.</div><div style="display:flex;gap:4px;margin-top:8px">';
+ for(var d=0;d<7;d++){var fe=f.indexOf(String(d))>=0;
+  h+='<button onclick="gerCfgDia('+d+')" aria-pressed="'+(!fe)+'" style="flex:1;min-width:0;padding:10px 0;border-radius:8px;border:1px solid '+(fe?'#c9ccd1':'#0a7a3d')+';background:'+(fe?'#f1f2f4':'#e6f4ec')+';color:'+(fe?'#8a8f98':'#0a7a3d')+';font-weight:600;font-size:13px">'+DIAS_NOME[d]+'<br><span style="font-weight:400;font-size:11px">'+(fe?'fechado':'aberto')+'</span></button>'}
+ return h+'</div></div>'}
 function gerCfgSalvaIn(k){var e=document.getElementById("cfg_"+k);if(e)gerCfgSalva(k,e.value)}
 function vGerConfig(){
  var g=gerE(),h='<div class="pad">'+gerVoltar()+'<h2>Configurações</h2>'+gerAviso();
@@ -1260,6 +1269,7 @@ function vGerConfig(){
  h+=gerCfgSw("fixos_segurar","Segurar pedidos fixos","Os fixos esperam a sua liberação.");
  h+=gerCfgIn("fixos_lembrete_min","Lembrete dos fixos","num","min");
  h+='</div><div class="box"><b>Horários</b>';
+ h+=gerCfgDias();
  h+=gerCfgIn("horario_abre","Abre às","time")+gerCfgIn("horario_fecha","Fecha às","time")+gerCfgIn("entrega_ate","Entrega até","time")+gerCfgIn("pizza_entrega_a_partir","Entrega de pizza a partir de","time");
  h+='</div><div class="box"><b>Valores</b>';
  h+=gerCfgIn("taxa_entrega","Taxa de entrega","num","R$")+gerCfgIn("preco_talher","Preço do talher","num","R$");
