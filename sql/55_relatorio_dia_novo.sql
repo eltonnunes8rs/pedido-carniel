@@ -146,7 +146,7 @@ BEGIN
     || E'\n\n🧾 *Pedidos*'
     || E'\n• Total: *' || (h->>'total') || '*' || COALESCE(' (' || (o->>'total') || ')', '')
     || E'\n• Pelo app: *' || (h->>'app') || '* = ' || pa
-         || ' · R$ ' || replace(round((h->>'valor_app')::numeric)::text, '.', ',')
+         || ' · R$ ' || replace(to_char(round((h->>'valor_app')::numeric), 'FM999,999,990'), ',', '.')
          || COALESCE(' (' || (o->>'app') || ')', '')
     || E'\n• Lançados pela equipe: *' || ((h->>'lote')::int + (h->>'fixo')::int + (h->>'admin')::int) || '*'
          || ' → Lote ' || (h->>'lote') || ' · Fixos ' || (h->>'fixo') || ' · Admin ' || (h->>'admin')
