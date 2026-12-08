@@ -194,7 +194,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-08.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-08.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -266,9 +266,16 @@ function vMenu(){
  if(grupoDe(S.grupo).tipo==="pers"&&PRECO_KG)h+='<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 14px"><div><b>Preço do quilo hoje</b><div class="peq">O valor da sua marmita é calculado na pesagem.</div></div><div style="font-size:22px;font-weight:800;color:#6b2832;white-space:nowrap">'+brl(PRECO_KG)+'<small style="font-size:13px;font-weight:600"> /kg</small></div></div>';
  return h;
 }
+/* Econômica: se a descrição traz "A ou B" (ex.: Bife de gado ou filé de frango), o cliente escolhe a carne; com uma só opção não pergunta nada */
+function opcoesCarne(it){
+ if(!it||!/^econ/i.test(String(it.nome||"")))return null;
+ var seg=String(it.desc||"").split(",").filter(function(x){return/ ou /i.test(x)})[0];if(!seg)return null;
+ var o=seg.split(/ ou /i).map(function(x){x=x.trim();return x.charAt(0).toUpperCase()+x.slice(1)}).filter(Boolean);
+ return o.length>1?o:null}
 function abrirItem(gid,iid){
  var g=grupoDe(gid),it=g.itens.filter(function(x){return String(x.id)===String(iid)})[0];
- S.sheet={gid:gid,item:it,pers:g.tipo==="pers",pessoas:1,qtd:1,obs:"",marcados:[],esc:null,opcoes:g.escolha||null};render();
+ var oc=g.escolha?null:opcoesCarne(it);
+ S.sheet={gid:gid,item:it,pers:g.tipo==="pers",pessoas:1,qtd:1,obs:"",marcados:[],esc:null,opcoes:g.escolha||oc||null,carne:!!oc};render();
 }
 function vSheet(){
  var s=S.sheet,h='<div class="sheetbg"><div class="sheet"><h2>'+esc(s.item.nome)+'</h2>';
@@ -279,7 +286,7 @@ function vSheet(){
    EXTRAS_PERS.forEach(function(e){h+='<label class="ck"><input type="checkbox" '+(s.marcados.indexOf(e.nome)>=0?"checked":"")+' onchange="marcar(\''+e.nome.replace(/'/g,"\\'")+'\')"> '+esc(e.nome)+(e.de?' <span class="peq">('+esc(e.de)+')</span>':'')+'</label>'})}
  h+='<div class="peq" style="margin-top:12px"><b>Pessoas</b> (para quantas pessoas é esta marmita?)</div><div class="qty"><button onclick="mudaPes(-1)">−</button><span>'+s.pessoas+'</span><button onclick="mudaPes(1)">+</button></div>';
  }
- if(s.opcoes){h+='<div class="peq">Escolha:</div>';s.opcoes.forEach(function(o){h+='<label class="ck"><input type="radio" name="esc" '+(s.esc===o?'checked':'')+' onchange="S.sheet.esc=\''+o+'\'"> '+o+'</label>'})}
+ if(s.opcoes){h+='<div class="peq">'+(s.carne?'Escolha a carne:':'Escolha:')+'</div>';s.opcoes.forEach(function(o){h+='<label class="ck"><input type="radio" name="esc" '+(s.esc===o?'checked':'')+' onchange="S.sheet.esc=\''+o+'\'"> '+o+'</label>'})}
  if(!s.pers)h+='<div class="qty"><button onclick="mudaQtd(-1)">−</button><span>'+s.qtd+'</span><button onclick="mudaQtd(1)">+</button></div>';
  h+='<textarea id="obs" rows="2" placeholder="Observação (opcional)" oninput="S.sheet.obs=this.value;salvar()">'+esc(s.obs)+'</textarea>'+'<div class="peq" style="margin-top:4px">Alterações na composição do pedido decorrentes da observação podem gerar atualização do valor.</div>';
  var sub=s.item.preco==null?"valor na pesagem":brl(s.item.preco*s.qtd);
@@ -296,10 +303,10 @@ function pesTxt(l){return l.pers?"Para "+(l.pessoas||1)+((l.pessoas||1)>1?" pess
 function mudaQtd(d){S.sheet.qtd=Math.max(1,S.sheet.qtd+d);var o=S.sheet.obs;render();}
 function inserir(){
  var s=S.sheet;
- if(s.opcoes&&!s.esc){alert("Escolha: "+s.opcoes.join(" ou ")+".");return}
+ if(s.opcoes&&!s.esc){alert((s.carne?"Escolha a carne: ":"Escolha: ")+s.opcoes.join(" ou ")+".");return}
  if(s.pers&&s.marcados.length===0){alert("Marque pelo menos um item do buffet.");return}
  if(s.edit!=null&&S.cart[s.edit]){S.cart[s.edit].marcados=s.marcados.slice();S.cart[s.edit].pessoas=s.pessoas;S.cart[s.edit].obs=s.obs.trim();track("item_edit",{nome:"Personalizada"});S.sheet=null;render();return}
- S.cart.push({ref:s.item.ref,esc:s.esc,nome:s.item.nome+(s.esc?" ("+s.esc.toLowerCase()+")":""),preco:s.item.preco,qtd:s.pers?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),pers:s.pers,pessoas:s.pers?s.pessoas:undefined});
+ S.cart.push({ref:s.item.ref,esc:s.esc,carne:s.carne?s.esc:undefined,nome:s.item.nome+(s.esc?" ("+s.esc.toLowerCase()+")":""),preco:s.item.preco,qtd:s.pers?1:s.qtd,obs:s.obs.trim(),marcados:s.marcados.slice(),pers:s.pers,pessoas:s.pers?s.pessoas:undefined});
  renum();track("item_add",{nome:s.item.nome,pers:!!s.pers});S.sheet=null;render();
 }
 /* Personalizadas: 1 só = "Personalizada"; 2 ou mais = "Personalizada 1", "Personalizada 2"... */
@@ -389,7 +396,7 @@ function finalizar(){
  if(S.cart.some(function(l){return !l.pers&&!l.ref})){S.cart=[];salvar();alert("O seu carrinho era de uma versão antiga. Monte o pedido de novo.");ir("menu");return}
  if(!S.chave)S.chave=String(Date.now())+Math.random().toString(36).slice(2,8);
  var dados={chave:S.chave,nome:nomeOk(S.nome)?S.nome:S.nomeDig.trim().replace(/\s+/g," "),modo:S.modo,end:S.modo==="Entrega"?S.end:null,pag:S.pag,troco:S.troco,talheres:S.talh,recado:String(S.recado||"").trim().slice(0,300),
-  itens:S.cart.map(function(l){return l.pers?{k:"pers",marcados:l.marcados.map(function(n){return BUFFET_ID[n]}),obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:{k:l.ref.k,nome:l.ref.nome,chave:l.ref.chave,id:l.ref.id,esc:l.esc,qtd:l.qtd,obs:l.obs}})};
+  itens:S.cart.map(function(l){return l.pers?{k:"pers",marcados:l.marcados.map(function(n){return BUFFET_ID[n]}),obs:pesTxt(l)+(l.obs?" — "+l.obs:"")}:{k:l.ref.k,nome:l.ref.nome,chave:l.ref.chave,id:l.ref.id,esc:l.esc,qtd:l.qtd,obs:l.carne?("Carne: "+l.carne+(l.obs?" — "+l.obs:"")):l.obs}})};
  S.enviando=true;render();
  post("pedido",{token:S.token,dados:dados}).then(function(r){
   S.enviando=false;
