@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-11.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1470,7 +1470,7 @@ function aplicaApi(d){
  if(d.tamanhos&&d.tamanhos.length)G.push({id:"marmitas",nome:"Marmitas",itens:d.tamanhos.map(function(t,k){return{id:"t"+k,nome:t.nome.replace(" c/ feijão separado"," — feijão separado"),preco:Number(t.preco),ref:{k:"tam",chave:t.chave}}})});
  G.push({id:"pers",nome:"Personalizada",tipo:"pers",itens:[{id:"PERS",nome:"Personalizada",preco:null}]});
  (d.por_unidade||[]).forEach(function(g){
-  var pz=g.tipo==="PIZZA_CRUA_OU_ASSADA",id=pz?"pizza":(g.tipo==="SALADAS"?"saladas":"tapiocas");
+  var pz=(g.tipo==="PIZZA_CRUA_OU_ASSADA"||g.tipo==="PIZZA"),id=pz?"pizza":(g.tipo==="SALADAS"?"saladas":"tapiocas");
   var o={id:id,nome:pz?"Pizzas":(g.tipo==="SALADAS"?"Saladas":"Tapiocas"),itens:(g.itens||[]).map(function(i){return{id:"u"+i.id,nome:(pz?"Pizza de ":"")+i.nome,preco:Number(g.preco),ref:{k:"prod",id:i.id}}})};
   if(pz)o.escolha=["Crua","Assada"];
   G.push(o)});
