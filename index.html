@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-11.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1302,6 +1302,7 @@ function cozEntra(){
 function cozTela(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(t){COZ_TRAVA=t},function(){})}catch(e){}}
 document.addEventListener("visibilitychange",function(){try{if(!document.hidden&&cozAqui()){cozTela();cozLe(true)}}catch(e){}});
 function cozApito(){try{if(!COZ_SOM)return;var C=COZ_SOM;try{C.resume()}catch(e){}var k=C.createDynamicsCompressor(),g=C.createGain();g.gain.value=1;g.connect(k);k.connect(C.destination);var t0=C.currentTime+.03;for(var r=0;r<4;r++)[988,1319,988,1319].forEach(function(f,n){var o=C.createOscillator(),v=C.createGain(),t=t0+r*.95+n*.2;o.type="square";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.8,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(v);v.connect(g);o.start(t);o.stop(t+.19)});try{if(navigator.vibrate)navigator.vibrate([350,150,350,150,350])}catch(e){}cozAviso()}catch(e){}}
+function cozTesteSom(){try{var A=window.AudioContext||window.webkitAudioContext;if(A){COZ_SOM=COZ_SOM||new A();COZ_SOM.resume()}}catch(e){}cozApito()}
 function cozAviso(){try{var a=document.getElementById("cozNovo");if(a)a.remove();if(!document.getElementById("cozNovoCss")){var st=document.createElement("style");st.id="cozNovoCss";st.textContent="@keyframes cozPisca{0%,100%{background:#c0392b}50%{background:#f39c12}}";document.head.appendChild(st)}a=document.createElement("div");a.id="cozNovo";a.textContent="\uD83D\uDD14 NOVO PEDIDO!";a.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;color:#fff;font:700 24px system-ui,sans-serif;text-align:center;padding:20px 10px;animation:cozPisca .5s infinite;box-shadow:0 4px 14px rgba(0,0,0,.35)";a.onclick=function(){a.remove()};document.body.appendChild(a);setTimeout(function(){if(a.parentNode)a.remove()},8000)}catch(e){}}
 function cozLe(sil){gerPost("gerencial-cozinha",{},function(r){
  var c=cozE(),novo=false,v={};(r.preparar||[]).concat(r.prontas||[]).forEach(function(p){if(c.vistos&&!c.vistos[p.id])novo=true;v[p.id]=1});
@@ -1344,6 +1345,7 @@ function vGerCozinha(){
  var pr=r.preparar||[],pt=r.prontas||[];
  h+='<div class="coz-ab"><button class="'+(c.aba==="preparar"?"on":"")+'" onclick="cozAba(\'preparar\')">A preparar ('+pr.length+')</button><button class="'+(c.aba==="prontas"?"on":"")+'" onclick="cozAba(\'prontas\')">Prontas ('+pt.length+')</button></div>';
  h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
+ h+='<button class="rm" style="margin:6px 0;padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="cozTesteSom()">\uD83D\uDD14 Testar alarme</button>';
  if(r.sem_impressao>0)h+='<div class="aviso" style="margin-top:8px">'+r.sem_impressao+(r.sem_impressao===1?" pedido de hoje ainda não foi impresso.":" pedidos de hoje ainda não foram impressos.")+'</div>';
  var l=c.aba==="prontas"?pt:pr;
  if(!l.length)h+='<p class="peq" style="text-align:center;margin-top:24px">'+(c.aba==="prontas"?"Nenhum pedido pronto ainda.":"Nada para preparar agora.")+'</p>';
