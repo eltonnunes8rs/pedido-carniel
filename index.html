@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-11.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -249,8 +249,33 @@ function vHome(){
   else h+='<h2>Pedidos encerrados por hoje</h2><p>'+qdo+'</p>';
   h+='<button class="btn sec" onclick="ir(\'pedidos\')">Ver meus pedidos</button>';
  }
- return h+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
+ return h+vAnuncios()+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
 }
+/* Carrossel de avisos da tela inicial (cartaz de Natal agora; anúncios do comércio local depois). Cada aviso tem prazo: some sozinho depois da data. */
+var ANUNCIOS=[{id:"natal",img:"natal-topo.jpg",full:"natal.jpg",ate:"2026-12-20",nome:"Encomendas de Natal",
+ zaps:[["WhatsApp Restaurante","5549991680422"],["WhatsApp Rúbia","5549991116647"]],msg:"Olá! Quero fazer uma encomenda de Natal."}],ANU_VISTO={};
+function anuAtivos(){var d=new Date(),hoje=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);return ANUNCIOS.filter(function(x){return !x.ate||hoje<=x.ate})}
+function vAnuncios(){
+ var L=anuAtivos();if(!L.length)return"";
+ var h='<div style="margin:16px 0 4px"><div class="peq" style="font-size:11px;letter-spacing:.06em;margin-bottom:6px">AVISOS</div><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch">';
+ L.forEach(function(x){
+  if(!ANU_VISTO[x.id]){ANU_VISTO[x.id]=1;track("anuncio_visto",{id:x.id})}
+  h+='<div onclick="anuAbre(\''+x.id+'\')" style="flex:0 0 '+(L.length>1?"88%":"100%")+';scroll-snap-align:center;border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
+   +'<img src="'+x.img+'" alt="'+esc(x.nome)+'" style="display:block;width:100%;height:auto">'
+   +'<div style="background:#f4d27a;color:#3a2a00;font-weight:bold;font-size:15px;text-align:center;padding:10px">Toque para ver o cardápio e os preços</div></div>'});
+ return h+'</div></div>'}
+function anuAbre(id){
+ var x=ANUNCIOS.filter(function(y){return y.id===id})[0];if(!x)return;
+ track("anuncio_toque",{id:id,acao:"abrir"});anuFecha();
+ var o=document.createElement("div");o.id="anuOv";
+ o.style.cssText="position:fixed;inset:0;z-index:99998;background:#0b1f12;display:flex;flex-direction:column";
+ var b='<div style="padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;background:#0b1f12;border-top:1px solid #2c4a35">';
+ x.zaps.forEach(function(z,k){b+='<a href="https://wa.me/'+z[1]+'?text='+encodeURIComponent(x.msg)+'" target="_blank" rel="noopener" onclick="track(\'anuncio_toque\',{id:\''+id+'\',acao:\'zap'+k+'\'})" style="flex:1 1 140px;text-align:center;background:#25d366;color:#fff;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:10px;font-size:15px">'+esc(z[0])+'</a>'});
+ b+='</div>';
+ o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;color:#fff"><b>'+esc(x.nome)+'</b><button onclick="anuFecha()" style="background:#fff;color:#000;border:0;border-radius:8px;padding:8px 14px;font-weight:bold;font-size:15px">Fechar ✕</button></div>'
+  +'<div style="flex:1;overflow:auto;touch-action:pan-x pan-y pinch-zoom;-webkit-overflow-scrolling:touch"><img src="'+x.full+'" alt="'+esc(x.nome)+'" style="display:block;width:100%;height:auto;max-width:900px;margin:0 auto"></div>'+b;
+ document.body.appendChild(o)}
+function anuFecha(){var o=document.getElementById("anuOv");if(o)o.remove()}
 function escolherModo(m){S.modo=m;track("modo",{modo:m});ir("menu")}
 /* Aba do cardápio: ao trocar, a lista começa no topo do grupo e a aba escolhida fica centralizada na barra */
 function centraAba(){var t=document.querySelector(".tabs");if(!t)return;var on=t.querySelector("button.on");if(!on)return;t.scrollLeft=Math.max(0,on.offsetLeft-(t.clientWidth-on.offsetWidth)/2)}
