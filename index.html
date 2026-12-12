@@ -680,7 +680,7 @@ function vAdCard(){
 function acTabs(){var it=S.ac&&S.ac.sub==="itens";return '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(it?' sec':'')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'dia\')">Cardápio do dia</button><button class="btn'+(it?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'itens\')">Itens e preços</button></div>'}
 function acSub(x){S.ac=S.ac||{};S.ac.sub=x;if(x==="itens"&&!aiE().cats)aiCarrega();if(x==="dia"&&!S.ac.secoes)acCarrega(S.ac.data);render()}
 function aiE(){return S.ai||(S.ai={cats:null,aberta:"",msg:"",erro:"",carregando:false})}
-var AI_ERR={sem_permissao:"Sua sessão do Gerencial venceu (vale 7 dias). Toque em Sair e entre de novo.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
+var AI_ERR={sem_permissao:"Sua sessão do Gerencial não vale mais. Toque em Sair e entre de novo.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
 function aiCarrega(){
  var a=aiE();a.carregando=true;a.erro="";render();
  post("admin-itens",{token:S.token}).then(function(r){a.carregando=false;
