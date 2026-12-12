@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-12.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -963,7 +963,7 @@ function gerAtend(sil){var a=gerAtEstado();
  if(a.tel8){gerAtConv(a.tel8,sil);return}
  gerPost("gerencial-atendimentos",{horas:72,busca:a.busca},function(r){a.l=r;if(!a.busca)atbPoe(r.precisam)},sil)}
 function gerAtTick(){var a=gerAtEstado(),e=document.activeElement;
- if(e&&(e.id==="gatbusca"||e.id==="gatresp"||e.id==="gatrobo"))return;
+ if(e&&(e.id==="gatbusca"||e.id==="gatresp"||e.id==="gatrobo"||e.id==="gcadinl"))return;
  if(a.tel8)gerAtConv(a.tel8,true);else gerAtend(true)}
 function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
  if(a.rb&&a.rb[t8])gerRoboLe(t8);
@@ -982,7 +982,7 @@ function gerAtCadAuto(r,t8){
   if(n&&/[A-Za-zÀ-ÿ]/.test(n)){
    gerPost("gerencial-cliente-criar",{tel:r.tel,nome:n},function(x){
     if(x&&x.cliente_id){var g=gerE();g.msg="Cliente cadastrado: "+n+".";gerAtConv(t8,true)}},true)
-  }else{gerCadAbre();gerE().msg="Esse contato ainda não tem cadastro. Digite o nome para cadastrar."}
+  }else{gerE().msg="Esse contato ainda não tem cadastro. Leia a conversa e toque em Cadastrar cliente no fim da tela."}
  }catch(e){}}
 function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;a.abriu=t8;gerE().erro="";gerE().msg="";gerAtConv(t8);window.scrollTo(0,0)}
 function gerAtFecha(){var a=gerAtEstado();a.tel8="";a.conv=null;gerE().erro="";render();window.scrollTo(0,0);gerAtend()}
@@ -1198,6 +1198,9 @@ function gerAtVolta(){var g=gerE(),a=gerAtEstado();g.cad=null;g.cli=null;g.ednom
  gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000);
  a.conv=null;render();gerAtConv(a.tel8);window.scrollTo(0,0)}
 function gerCadAbre(){var g=gerE(),c=gerAtEstado().conv;if(!c)return;g.cad={tel:c.tel};g.cli=null;g.cl=null;g.voltaAt=true;g.msg="";g.erro="";g.tela="clientes";render();window.scrollTo(0,0);setTimeout(function(){var e=document.getElementById("gcadnome");if(e)e.focus()},80)}
+function gerCadInline(){var g=gerE(),a=gerAtEstado(),c=a.conv,e=document.getElementById("gcadinl"),n=e?e.value.trim():"";
+ if(!c||!n)return;
+ gerPost("gerencial-cliente-criar",{tel:c.tel,nome:n},function(r){g.msg="Cliente cadastrado: "+n+".";gerAtConv(a.tel8,true)})}
 function gerCadSalva(){var g=gerE(),e=document.getElementById("gcadnome"),n=e?e.value:"";
  gerPost("gerencial-cliente-criar",{tel:g.cad.tel,nome:n},function(r){
   var m={vinculado:"Telefone adicionado ao cliente que já estava cadastrado só pelo nome.",existia:"Esse telefone já estava cadastrado."}[r.como]||"Cliente cadastrado.";
@@ -1207,7 +1210,14 @@ function gerNomeEdita(){var g=gerE();g.ednome=true;render();setTimeout(function(
 function gerNomeCancela(){var g=gerE();g.ednome=false;g.erro="";render()}
 function gerNomeSalva(){var g=gerE(),c=g.cli&&g.cli.cliente,e=document.getElementById("gnome");if(!c||!e)return;
  gerPost("gerencial-cliente-nome",{cliente_id:c.id,nome:e.value},function(r){c.nome=r.nome;g.ednome=false;g.cl=null;g.msg="Nome alterado."})}
-function gerAtCli(c){return c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="gerVerCliente('+Number(c.cliente_id)+')">Ver cliente</button>':'<button class="btn sec" style="margin-top:0" onclick="gerCadAbre()">Cadastrar cliente</button>'}
+function gerAtCli(c){return c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="gerVerCliente('+Number(c.cliente_id)+')">Ver cliente</button>':""}
+/* contato sem cadastro: botão pequeno no fim da conversa; ao tocar, aparece o campo do nome */
+function gerCadFim(c){
+ if(c.cliente_id)return "";
+ var a=gerAtEstado();
+ if(a.cadMostra===a.tel8)return '<div class="box" style="margin-top:10px;padding:8px;background:#fff8e1;border:1px solid #e0b100"><div class="peq">Contato sem cadastro. Digite o nome do cliente:</div><div style="display:flex;gap:6px"><input id="gcadinl" maxlength="100" placeholder="Nome do cliente" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerCadInline()"><button class="btn" style="width:auto;margin:6px 0;padding:8px 12px" onclick="gerCadInline()">Cadastrar</button></div></div>';
+ return '<div style="text-align:center;margin-top:10px"><button class="btn sec" style="width:auto;display:inline-block;margin:0;padding:6px 14px;font-size:13px" onclick="gerCadMostra()">Cadastrar cliente</button></div>'}
+function gerCadMostra(){var a=gerAtEstado();a.cadMostra=a.tel8;render();setTimeout(function(){var e=document.getElementById("gcadinl");if(e){e.focus();e.scrollIntoView({block:"center"})}},80)}
 function vGerCadastro(){
  var g=gerE(),h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtVolta()">‹ Voltar à conversa</button><h2>Novo cliente</h2><div class="peq">'+esc(gerTel(g.cad.tel))+'</div>'+gerAviso();
  h+='<div class="box"><b>Nome do cliente</b><input id="gcadnome" maxlength="100" placeholder="Nome" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerCadSalva()"><button class="btn" onclick="gerCadSalva()">Cadastrar</button><div class="peq">Se já existir um cliente com esse nome cadastrado sem telefone, o telefone é colocado nele, sem duplicar.</div></div>';
@@ -1234,6 +1244,7 @@ function vGerConv(){
    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
  h+=gerAtEncerra(c)+gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ h+=gerCadFim(c);
  return h+'</div>'}
 function vGerClientes(){
  var g=gerE();
