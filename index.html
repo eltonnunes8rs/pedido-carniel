@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-11.8";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -972,8 +972,19 @@ function gerAtConv(t8,sil){var a=gerAtEstado();a.tel8=t8;
   if(a.tel8!==t8)return;
   var perto=(document.documentElement.scrollHeight-window.innerHeight-window.scrollY)<160,primeira=!a.conv||a.conv.tel8!==t8;
   a.conv=r;
+  if(a.abriu===t8){a.abriu="";gerAtCadAuto(r,t8)}
   if(primeira||perto)setTimeout(function(){window.scrollTo(0,document.body.scrollHeight)},60)},sil)}
-function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;gerE().erro="";gerE().msg="";gerAtConv(t8);window.scrollTo(0,0)}
+/* Ao ABRIR uma conversa de contato sem cadastro: com nome do WhatsApp, cadastra sozinho; sem nome, abre a tela para digitar */
+function gerAtCadAuto(r,t8){
+ try{
+  if(!r||r.cliente_id||!r.tel)return;
+  var n=String(r.nome||"").trim();
+  if(n&&/[A-Za-zÀ-ÿ]/.test(n)){
+   gerPost("gerencial-cliente-criar",{tel:r.tel,nome:n},function(x){
+    if(x&&x.cliente_id){var g=gerE();g.msg="Cliente cadastrado: "+n+".";gerAtConv(t8,true)}},true)
+  }else{gerCadAbre();gerE().msg="Esse contato ainda não tem cadastro. Digite o nome para cadastrar."}
+ }catch(e){}}
+function gerAtAbre(t8){var a=gerAtEstado();a.conv=null;a.abriu=t8;gerE().erro="";gerE().msg="";gerAtConv(t8);window.scrollTo(0,0)}
 function gerAtFecha(){var a=gerAtEstado();a.tel8="";a.conv=null;gerE().erro="";render();window.scrollTo(0,0);gerAtend()}
 function gerAtRasc(v){var a=gerAtEstado();a.rasc=a.rasc||{};a.rasc[a.tel8]=v}
 function gerAtNovoId(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)}
