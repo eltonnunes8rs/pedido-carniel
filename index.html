@@ -793,7 +793,7 @@ function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
 function gerJunta(a,b){var o={};for(var k in a)o[k]=a[k];for(var j in b)o[j]=b[j];return o}
 function gerExpirou(r){
  if(!(r&&r.erro==="sem_permissao"&&S.token))return false;
- sair();ir("menu");alert("Sua sessão do Gerencial venceu (ela vale 7 dias). Entre de novo com o código do WhatsApp.");return true}
+ sair();ir("menu");alert("Sua sessão do Gerencial não vale mais. Entre de novo com o código do WhatsApp.");return true}
 function gerPost(p,b,ok,sil){
  var g=gerE();if(!sil){g.carr=true;render()}
  post(p,gerJunta({token:S.token},b)).then(function(r){g.carr=false;
