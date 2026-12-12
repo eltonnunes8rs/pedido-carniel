@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-12.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -680,7 +680,7 @@ function vAdCard(){
 function acTabs(){var it=S.ac&&S.ac.sub==="itens";return '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn'+(it?' sec':'')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'dia\')">Cardápio do dia</button><button class="btn'+(it?'':' sec')+'" style="margin:0;padding:10px;font-size:15px" onclick="acSub(\'itens\')">Itens e preços</button></div>'}
 function acSub(x){S.ac=S.ac||{};S.ac.sub=x;if(x==="itens"&&!aiE().cats)aiCarrega();if(x==="dia"&&!S.ac.secoes)acCarrega(S.ac.data);render()}
 function aiE(){return S.ai||(S.ai={cats:null,aberta:"",msg:"",erro:"",carregando:false})}
-var AI_ERR={sem_permissao:"Sua sessão do Gerencial venceu (vale 7 dias). Toque em Sair e entre de novo.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
+var AI_ERR={sem_permissao:"Sua sessão do Gerencial não vale mais. Toque em Sair e entre de novo.",preco_invalido:"Preço inválido.",nome_vazio:"O nome não pode ficar vazio.",nome_longo:"Nome muito longo.",nome_ja_existe:"Já existe um item com esse nome.",nome_fixo:"O nome desse item não muda aqui.",nao_pode_desligar:"Esse item não pode ser desligado aqui.",ja_existe:"Já existe uma bebida com esse nome.",nao_encontrado:"Item não encontrado."};
 function aiCarrega(){
  var a=aiE();a.carregando=true;a.erro="";render();
  post("admin-itens",{token:S.token}).then(function(r){a.carregando=false;
@@ -793,7 +793,7 @@ function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
 function gerJunta(a,b){var o={};for(var k in a)o[k]=a[k];for(var j in b)o[j]=b[j];return o}
 function gerExpirou(r){
  if(!(r&&r.erro==="sem_permissao"&&S.token))return false;
- sair();ir("menu");alert("Sua sessão do Gerencial venceu (ela vale 7 dias). Entre de novo com o código do WhatsApp.");return true}
+ sair();ir("menu");alert("Sua sessão do Gerencial não vale mais. Entre de novo com o código do WhatsApp.");return true}
 function gerPost(p,b,ok,sil){
  var g=gerE();if(!sil){g.carr=true;render()}
  post(p,gerJunta({token:S.token},b)).then(function(r){g.carr=false;
@@ -1188,6 +1188,7 @@ function vGerAtend(){
    +'<div class="linha" style="padding:0"><b>'+esc(c.nome||gerTel(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;color:#555">('+esc(c.push)+')</span>':'')+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
    +(c.nome?'<div class="peq">'+esc(gerTel(c.tel))+'</div>':'')
    +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
+   +((c.pedidos&&c.pedidos.length)?'<div style="margin-top:6px"><span style="display:inline-block;background:#e6f4ea;color:#1e6b34;border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600">✓ pedido #'+c.pedidos.map(function(n){return esc(n)}).join(" #")+'</span></div>':'')
    +(precisa?'<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div>'+gerAtPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>'+(r.pode_encerrar?gerAtJoBt(c.tel8,c.ts,"👍 Encerrar",false):'')+'</div>':'')
    +'</div>'});
  if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
