@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-12.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-12.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1185,7 +1185,7 @@ function vGerAtend(){
  L.forEach(function(c){
   var pre=c.dir==="EQUIPE"?"Você: ":(c.dir==="BOT"?"Robô: ":""),precisa=c.precisa==="true";
   h+='<div class="box" style="margin:8px 0;padding:10px;'+(precisa?"border-left:4px solid #b02a37;":"")+'" onclick="gerAtAbre(\''+esc(c.tel8)+'\')">'
-   +'<div class="linha" style="padding:0"><b>'+esc(c.nome||gerTel(c.tel))+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
+   +'<div class="linha" style="padding:0"><b>'+esc(c.nome||gerTel(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;color:#555">('+esc(c.push)+')</span>':'')+'</b><span class="peq">'+esc(c.quando)+'</span></div>'
    +(c.nome?'<div class="peq">'+esc(gerTel(c.tel))+'</div>':'')
    +'<div style="margin-top:4px;font-size:14px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'+(c.midia?";font-style:italic":"")+'">'+esc(pre)+esc(c.resumo)+'</div>'
    +(precisa?'<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div>'+gerAtPill(c.motivo)+(c.sem_resp>1?' <span class="peq">'+c.sem_resp+' mensagens sem resposta</span>':'')+'</div>'+(r.pode_encerrar?gerAtJoBt(c.tel8,c.ts,"👍 Encerrar",false):'')+'</div>':'')
@@ -1215,7 +1215,7 @@ function gerAtCli(c){return c.cliente_id?'<button class="btn sec" style="margin-
 function gerCadFim(c){
  if(c.cliente_id)return "";
  var a=gerAtEstado();
- if(a.cadMostra===a.tel8)return '<div class="box" style="margin-top:10px;padding:8px;background:#fff8e1;border:1px solid #e0b100"><div class="peq">Contato sem cadastro. Digite o nome do cliente:</div><div style="display:flex;gap:6px"><input id="gcadinl" maxlength="100" placeholder="Nome do cliente" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerCadInline()"><button class="btn" style="width:auto;margin:6px 0;padding:8px 12px" onclick="gerCadInline()">Cadastrar</button></div></div>';
+ if(a.cadMostra===a.tel8)return '<div class="box" style="margin-top:10px;padding:8px;background:#fff8e1;border:1px solid #e0b100"><div class="peq">Contato sem cadastro.'+(c.push?' Nome no WhatsApp: <b>'+esc(c.push)+'</b>. Confira e ajuste se precisar:':' Digite o nome do cliente:')+'</div><div style="display:flex;gap:6px"><input id="gcadinl" maxlength="100" placeholder="Nome do cliente" value="'+esc(c.push||"")+'" autocomplete="off" onkeydown="if(event.key===\'Enter\')gerCadInline()"><button class="btn" style="width:auto;margin:6px 0;padding:8px 12px" onclick="gerCadInline()">Cadastrar</button></div></div>';
  return '<div style="text-align:center;margin-top:10px"><button class="btn sec" style="width:auto;display:inline-block;margin:0;padding:6px 14px;font-size:13px" onclick="gerCadMostra()">Cadastrar cliente</button></div>'}
 function gerCadMostra(){var a=gerAtEstado();a.cadMostra=a.tel8;render();setTimeout(function(){var e=document.getElementById("gcadinl");if(e){e.focus();e.scrollIntoView({block:"center"})}},80)}
 function vGerCadastro(){
@@ -1225,7 +1225,7 @@ function vGerCadastro(){
 function vGerConv(){
  var g=gerE(),a=gerAtEstado(),c=a.conv,h='<div class="pad"><button class="rm" style="font-size:15px;padding:4px 0 10px" onclick="gerAtFecha()">‹ Atendimento</button>'+gerAviso();
  if(!c)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
- h+='<h2 style="margin-bottom:2px">'+esc(c.nome||gerTel(c.tel))+'</h2>';
+ h+='<h2 style="margin-bottom:2px">'+esc(c.nome||gerTel(c.tel))+(!c.nome&&c.push?' <span style="font-weight:400;font-size:15px;color:#555">('+esc(c.push)+')</span>':'')+'</h2>';
  h+='<div class="peq">'+esc(gerTel(c.tel))+'</div><div style="margin:6px 0">';
  if(c.convenio)h+='<span class="chip">convênio</span>';
  if(c.bloqueado)h+='<span class="chip" style="background:#fde8ea;color:#b02a37">bloqueado</span>';
