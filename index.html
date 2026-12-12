@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-11.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-11.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1028,13 +1028,26 @@ function gerRoboCod(txt,c){
   rest=rest.replace(/^[\s:\-]+/,"");if(!rest)return txt;
   return m[1]+" "+Number(c.cliente_id)+": "+rest
  }catch(e){return txt}}
+/* "valor 28" dentro da conversa: o app completa com o número do pedido de hoje do cliente (se houver só um) */
+function gerRoboValor(txt,c){
+ try{
+  var m=txt.match(/^\s*valor\s+(.+)$/i);if(!m||!c||!c.cliente_id)return{txt:txt};
+  if(!/^(r\$\s*)?\d+([.,]\d{1,2})?$/i.test(m[1].trim()))return{txt:txt};
+  var a=gerAtEstado(),L=(a.ped&&a.ped.t8===a.tel8?a.ped.L:[]).filter(function(p){return String(p.cliente_id)===String(c.cliente_id)&&p.status!=="CANCELADO"&&p.n!=null});
+  if(!a.ped||a.ped.t8!==a.tel8)return{erro:"Carregando os pedidos do cliente. Tente de novo em 2 segundos."};
+  if(!L.length)return{erro:"Este cliente não tem pedido hoje para pôr valor."};
+  if(L.length>1)return{erro:"Este cliente tem "+L.length+" pedidos hoje (nº "+L.map(function(p){return p.n}).join(", ")+"). Escreva: valor <nº do pedido> "+m[1].trim()};
+  return{txt:"valor "+L[0].n+" "+m[1].trim()}
+ }catch(e){return{txt:txt}}}
 function gerRoboEnvia(){
  var a=gerAtEstado(),t8=a.tel8,e=document.getElementById("gatrobo"),txt=String(e?e.value:"").trim();
  if(a.enviando)return;
  a.roboMsg=null;
  if(!txt){a.roboMsg={t8:t8,m:"Escreva o comando."};render();return}
  gerRoboRasc(txt);
- txt=gerRoboCod(txt,a.conv&&a.conv.tel8===t8?a.conv:null);
+ var cv=a.conv&&a.conv.tel8===t8?a.conv:null,vr=gerRoboValor(txt,cv);
+ if(vr.erro){a.roboMsg={t8:t8,m:vr.erro};render();return}
+ txt=gerRoboCod(vr.txt,cv);
  if(!a.envR||a.envR.t8!==t8||a.envR.txt!==txt)a.envR={t8:t8,txt:txt,id:gerAtNovoId()};
  var id=a.envR.id,antes={};
  a.enviando="ROBO:"+t8;gerRoboRedesenha();
