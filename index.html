@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-12.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-14.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1193,6 +1193,10 @@ function vGerAtend(){
    +'</div>'});
  if(!L.length)h+='<p class="peq">Nenhuma conversa encontrada.</p>';
  return h+'</div>'}
+function gerAtBotoesFim(c){var d=String(c.tel||"").replace(/\D/g,""),b="flex:1;width:auto;margin:0;padding:13px 6px;font-size:16px;text-align:center;text-decoration:none;box-sizing:border-box";
+ return '<div style="display:flex;gap:8px;margin-top:14px">'
+ +'<button class="btn" style="'+b+';background:#fff;color:#6b2832;border:2px solid #6b2832" onclick="gerAtFecha()">‹ Voltar</button>'
+ +(d?'<a class="btn" style="'+b+'" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':'')+'</div>'}
 function gerAtZap(c){var d=String(c.tel||"").replace(/\D/g,"");return d?'<a class="btn" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/'+d+'">Abrir no WhatsApp</a>':""}
 /* Atendimento -> cliente: cadastrar quem ainda não tem cadastro, ver o cliente e trocar o nome */
 function gerAtVolta(){var g=gerE(),a=gerAtEstado();g.cad=null;g.cli=null;g.ednome=false;g.voltaAt=false;g.msg="";g.erro="";g.tela="atendimento";gerPara();
@@ -1244,7 +1248,7 @@ function vGerConv(){
    +'<div'+(m.midia?' style="font-style:italic;color:#555"':'')+'>'+txt+'</div>'
    +'<div style="font-size:11px;color:#888;text-align:right;margin-top:2px">'+esc(m.hora)+'</div></div></div>'});
  if(!(c.msgs||[]).length)h+='<p class="peq">Sem mensagens nos registros.</p>';
- h+=gerAtEncerra(c)+gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+'<div style="margin-top:14px">'+gerAtZap(c)+'</div><button class="rm" style="font-size:15px;padding:10px 0;margin-top:6px" onclick="gerAtFecha()">‹ Voltar para a lista</button>';
+ h+=gerAtEncerra(c)+gerAtResp(c)+gerRoboCaixa(c)+gerAtPedidos(c)+gerAtBotoesFim(c);
  h+=gerCadFim(c);
  return h+'</div>'}
 function vGerClientes(){
