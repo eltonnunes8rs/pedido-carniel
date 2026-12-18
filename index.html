@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-14.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-18.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -253,7 +253,8 @@ function vHome(){
 }
 /* Carrossel de avisos da tela inicial (cartaz de Natal agora; anúncios do comércio local depois). Cada aviso tem prazo: some sozinho depois da data. */
 var ANUNCIOS=[{id:"natal",img:"natal-topo.jpg",full:"natal.jpg",ate:"2026-12-20",nome:"Encomendas de Natal",
- zaps:[["WhatsApp Restaurante","5549991680422"],["WhatsApp Rúbia","5549991116647"]],msg:"Olá! Quero fazer uma encomenda de Natal."}],ANU_VISTO={};
+ zaps:[["WhatsApp Restaurante","5549991680422"],["WhatsApp Rúbia","5549991116647"]],msg:"Olá! Quero fazer uma encomenda de Natal.",leg:"Toque para ver o cardápio e os preços"},
+ {id:"ferias",img:"ferias.jpg",full:"ferias.jpg",ate:"2027-01-17",nome:"Aviso de férias",zaps:[],leg:"Férias de 25/12 a 17/01 · voltamos dia 18/01"}],ANU_VISTO={};
 function anuAtivos(){var d=new Date(),hoje=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);return ANUNCIOS.filter(function(x){return !x.ate||hoje<=x.ate})}
 function vAnuncios(){
  var L=anuAtivos();if(!L.length)return"";
@@ -262,16 +263,16 @@ function vAnuncios(){
   if(!ANU_VISTO[x.id]){ANU_VISTO[x.id]=1;track("anuncio_visto",{id:x.id})}
   h+='<div onclick="anuAbre(\''+x.id+'\')" style="flex:0 0 '+(L.length>1?"88%":"100%")+';scroll-snap-align:center;border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)">'
    +'<img src="'+x.img+'" alt="'+esc(x.nome)+'" style="display:block;width:100%;height:auto">'
-   +'<div style="background:#f4d27a;color:#3a2a00;font-weight:bold;font-size:15px;text-align:center;padding:10px">Toque para ver o cardápio e os preços</div></div>'});
+   +'<div style="background:#f4d27a;color:#3a2a00;font-weight:bold;font-size:15px;text-align:center;padding:10px">'+esc(x.leg||"Toque para ver")+'</div></div>'});
  return h+'</div></div>'}
 function anuAbre(id){
  var x=ANUNCIOS.filter(function(y){return y.id===id})[0];if(!x)return;
  track("anuncio_toque",{id:id,acao:"abrir"});anuFecha();
  var o=document.createElement("div");o.id="anuOv";
  o.style.cssText="position:fixed;inset:0;z-index:99998;background:#0b1f12;display:flex;flex-direction:column";
- var b='<div style="padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;background:#0b1f12;border-top:1px solid #2c4a35">';
+ var b=x.zaps.length?'<div style="padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;background:#0b1f12;border-top:1px solid #2c4a35">':'';
  x.zaps.forEach(function(z,k){b+='<a href="https://wa.me/'+z[1]+'?text='+encodeURIComponent(x.msg)+'" target="_blank" rel="noopener" onclick="track(\'anuncio_toque\',{id:\''+id+'\',acao:\'zap'+k+'\'})" style="flex:1 1 140px;text-align:center;background:#25d366;color:#fff;font-weight:bold;text-decoration:none;padding:12px 8px;border-radius:10px;font-size:15px">'+esc(z[0])+'</a>'});
- b+='</div>';
+ if(x.zaps.length)b+='</div>';
  o.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;color:#fff"><b>'+esc(x.nome)+'</b><button onclick="anuFecha()" style="background:#fff;color:#000;border:0;border-radius:8px;padding:8px 14px;font-weight:bold;font-size:15px">Fechar ✕</button></div>'
   +'<div style="flex:1;overflow:auto;touch-action:pan-x pan-y pinch-zoom;-webkit-overflow-scrolling:touch"><img src="'+x.full+'" alt="'+esc(x.nome)+'" style="display:block;width:100%;height:auto;max-width:900px;margin:0 auto"></div>'+b;
  document.body.appendChild(o)}
