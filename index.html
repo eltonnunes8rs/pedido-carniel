@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-21.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-21.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -791,7 +791,7 @@ function render(){
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+(t[0]==="admin"?atbHtml():"")+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={ja_e_admin:"Esse telefone é de um administrador.",ja_existe:"Esse motoboy já está cadastrado.",telefone_invalido:"Telefone inválido. Use DDD e número.",nome_invalido:"Escreva o nome do motoboy.",sem_permissao:"Sem permissão.",ja_saiu:"Esse pedido já saiu. Para desfazer, use Voltar na tela Entregas.",pedido_andou:"Esse pedido já mudou em outra tela. Atualizei a lista, confira.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
+var GER_ERR={texto_vazio:"Escreva a anotação.",texto_longo:"Anotação muito longa (máximo 600 letras).",ja_e_admin:"Esse telefone é de um administrador.",ja_existe:"Esse motoboy já está cadastrado.",telefone_invalido:"Telefone inválido. Use DDD e número.",nome_invalido:"Escreva o nome do motoboy.",sem_permissao:"Sem permissão.",ja_saiu:"Esse pedido já saiu. Para desfazer, use Voltar na tela Entregas.",pedido_andou:"Esse pedido já mudou em outra tela. Atualizei a lista, confira.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -1222,6 +1222,9 @@ function gerNomeEdita(){var g=gerE();g.ednome=true;render();setTimeout(function(
 function gerNomeCancela(){var g=gerE();g.ednome=false;g.erro="";render()}
 function gerNomeSalva(){var g=gerE(),c=g.cli&&g.cli.cliente,e=document.getElementById("gnome");if(!c||!e)return;
  gerPost("gerencial-cliente-nome",{cliente_id:c.id,nome:e.value},function(r){c.nome=r.nome;g.ednome=false;g.cl=null;g.msg="Nome alterado."})}
+function gerNotaEnvia(){var g=gerE(),c=g.cli&&g.cli.cliente,e=document.getElementById("gnota");if(!c||!e)return;g.nota=e.value;
+ if(!g.nota.replace(/\s/g,"")){g.erro="Escreva a anotação.";render();return}
+ gerPost("gerencial-anotacao",{acao:"criar",cliente_id:c.id,texto:g.nota},function(r){g.nota="";g.erro="";g.msg="Anotação enviada para a impressora do gerente."})}
 function gerAtCli(c){return c.cliente_id?'<button class="btn sec" style="margin-top:0" onclick="gerVerCliente('+Number(c.cliente_id)+')">Ver cliente</button>':""}
 /* contato sem cadastro: botão pequeno no fim da conversa; ao tocar, aparece o campo do nome */
 function gerCadFim(c){
@@ -1281,6 +1284,7 @@ function vGerCliente(){
  if(g.carr)h+='<p class="peq">Carregando…</p>';
  var tp=c.bloqueado?"BLOQUEADO":(c.convenio?"CONVENIO":"NORMAL");
  h+='<div class="box"><b>Tipo do cliente</b><select onchange="gerTipo(this.value)">'+[["NORMAL","Normal"],["CONVENIO","Convênio"],["BLOQUEADO","Bloqueado"]].map(function(x){return '<option value="'+x[0]+'"'+(tp===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join("")+'</select>'+(tp==="BLOQUEADO"?'<div class="peq" style="color:#b02a37">Ao abrir o app, esta pessoa vê a mensagem para falar com a gerência e não consegue pedir.</div>':'')+'</div>';
+ h+='<div class="box"><b>Anotação para o caixa</b><div class="peq">Sai só na impressora do gerente. Não é pedido.</div><textarea id="gnota" rows="3" maxlength="600" placeholder="Escreva a anotação" style="width:100%;box-sizing:border-box;margin:6px 0;padding:10px;font:inherit;border:1px solid #ccc;border-radius:8px" oninput="gerE().nota=this.value">'+esc(g.nota||"")+'</textarea><button class="btn sec" style="margin:0" onclick="gerNotaEnvia()"'+(g.carr?" disabled":"")+'>Imprimir anotação</button></div>';
  h+='<div class="box" style="'+(r.aberto_v>0?'background:#fff8e6':'')+'"><div class="linha"><span>Em aberto (convênio)</span><b style="color:'+(r.aberto_v>0?"#b02a37":"#0a7a3d")+'">'+brl(Number(r.aberto_v))+'</b></div><div class="peq">'+r.aberto_n+(r.aberto_n===1?" pedido":" pedidos")+'</div></div>';
  var abertos=(r.pedidos||[]).filter(function(p){return p.aberto});
  if(abertos.length){
