@@ -184,7 +184,7 @@ function combinar(){return S.modo==="Entrega"&&S.end.bairro===COMBINAR}
 function taxaAtual(){if(S.modo!=="Entrega"||S.end.bairro===COMBINAR)return 0;var b=BAIRROS.filter(function(x){return x.n===S.end.bairro})[0];return b?b.t:0}
 function telFmt(t){var d=String(t||"").replace(/\D/g,"");if(d.length>=12&&d.indexOf("55")===0)d=d.slice(2);if(d.length===11)return"("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7);if(d.length===10)return"("+d.slice(0,2)+") "+d.slice(2,6)+"-"+d.slice(6);return String(t||"")}
 function nomeOk(n){var w=String(n||"").trim().split(/\s+/).filter(Boolean);return w.length>=2&&w[0].length>=2&&w[w.length-1].length>=2}
-function sair(){S.bloqueado=false;try{localStorage.removeItem("pc_bloq")}catch(e){}gerPara();S.ger=null;S.convenio=false;S.convLido=false;S.admin=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
+function sair(){S.bloqueado=false;try{localStorage.removeItem("pc_bloq")}catch(e){}gerPara();S.ger=null;S.convenio=false;S.convLido=false;S.admin=false;S.moto=false;S.ac=null;if(S.pag==="Convênio")S.pag="Pix";S.token="";S.nome="";S.meus=null;S.enderecos=[];try{localStorage.removeItem("pc_token");localStorage.removeItem("pc_nome");localStorage.removeItem("pc_end")}catch(e){}track("saiu");render()}
 function ir(v){
  if(v==="checkout"&&S.view!=="checkout")track("fechar",{itens:S.cart.length});
  S.view=v;
@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-18.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-21.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -613,7 +613,11 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)atCo
 function checaAdmin(){
  if(!REAL||!S.token){S.admin=false;return}
  post("admin-cardapio",{token:S.token,data:hojeBR()}).then(function(r){
-  if(r&&r.ok&&r.secoes){S.admin=true;S.ac=S.ac||{};if(!S.ac.secoes){S.ac.data=r.data;S.ac.dados=r}render();atConta()}else{S.admin=false}}).catch(function(){S.admin=false})}
+  if(r&&r.ok&&r.secoes){S.admin=true;S.moto=false;S.ac=S.ac||{};if(!S.ac.secoes){S.ac.data=r.data;S.ac.dados=r}render();atConta()}else{S.admin=false;checaMoto()}}).catch(function(){S.admin=false})}
+/* Motoboy (SQL 64): entra com o código do WhatsApp e só vê o card Entregas */
+function checaMoto(){
+ post("gerencial-motoboys",{token:S.token,acao:"eu"}).then(function(r){
+  if(r&&r.ok&&r.perfil==="MOTOBOY"){S.moto=true;S.view="admin";var g=gerE();g.tela="entregas";gerPara();entEntra();render()}else S.moto=false}).catch(function(){S.moto=false})}
 function acCarrega(data,copiar){
  S.ac=S.ac||{};S.ac.carregando=true;S.ac.msg="";S.ac.erro="";render();
  var b={token:S.token,data:data||S.ac.data||hojeBR()};if(copiar)b.copiar_de=copiar;
@@ -774,20 +778,20 @@ function render(){
  else if(v==="done")h=vDone();
  else if(v==="pedidos")h=vPedidos();
  else if(v==="login")h=vLogin();
- else if(v==="admin"&&S.admin)h=vAdmin();
+ else if(v==="admin"&&(S.admin||S.moto))h=vAdmin();
  if(REAL&&S.token&&S.telDig)h='<div class="logado"><span>📱 '+(S.nome?esc(S.nome.split(" ")[0])+' · ':'')+esc(telFmt(S.telDig))+'</span><button class="rm" onclick="sair()">Sair</button></div>'+h;
  if(NOVA)h='<div class="aviso" style="background:#d1e7dd;color:#0f5132;cursor:pointer;font-size:14px;text-align:center" onclick="atualizaApp()"><b>🔄 Nova versão do app — toque aqui para atualizar</b></div>'+h;
  if(!REAL){h='<div class="aviso">EXEMPLO — dados de mentira, nada aqui vai para o restaurante.</div>'+h}
  var q=S.cart.reduce(function(a,l){return a+l.qtd},0);
  if(v==="menu"&&q>0&&!S.sheet){var tb=totais(S.cart,0);tb.sub+=valTalh();h+='<div class="barra" onclick="ir(\'checkout\')"><span>🛒 '+q+(q===1?" item":" itens")+'</span><b>Fechar pedido</b><span>'+brl(tb.sub)+(tb.pend?'<small>+ pesagem</small>':'')+'</span></div>'}
  if(S.sheet)h+=vSheet();
- document.body.classList.toggle("larga",v==="admin"&&S.admin&&(gerE().tela==="cozinha"||gerE().tela==="entregas"));
+ document.body.classList.toggle("larga",v==="admin"&&(S.admin||S.moto)&&(gerE().tela==="cozinha"||gerE().tela==="entregas"));
  $("#app").innerHTML=h;centraAba();
- var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);if(S.bloqueado)tabs=S.admin?[["home","Início"],["admin","Gerencial"]]:[];
+ var tabs=[["home","Início"],["cart","Carrinho"+(q?" ("+q+")":"")],["pedidos","Pedidos"]];if(S.admin)tabs.push(["admin","Gerencial"]);if(S.bloqueado)tabs=S.admin?[["home","Início"],["admin","Gerencial"]]:[];if(S.moto&&!S.admin)tabs=[["admin","Entregas"]];
  $("#nav").innerHTML=tabs.map(function(t){var on=(v===t[0])||(t[0]==="home"&&(v==="menu"))||(t[0]==="cart"&&v==="checkout")||(t[0]==="pedidos"&&v==="done");return '<button class="'+(on?"on":"")+'" onclick="ir(\''+t[0]+'\')">'+t[1]+(t[0]==="admin"?atbHtml():"")+'</button>'}).join("");
 }
 /* ===== GERENCIAL (só ADMIN): menu com Cardápio, Itens e preços, Tempo real, Pedidos do dia, Clientes, Acerto e Relatórios ===== */
-var GER_ERR={sem_permissao:"Sem permissão.",ja_saiu:"Esse pedido já saiu. Para desfazer, use Voltar na tela Entregas.",pedido_andou:"Esse pedido já mudou em outra tela. Atualizei a lista, confira.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
+var GER_ERR={ja_e_admin:"Esse telefone é de um administrador.",ja_existe:"Esse motoboy já está cadastrado.",telefone_invalido:"Telefone inválido. Use DDD e número.",nome_invalido:"Escreva o nome do motoboy.",sem_permissao:"Sem permissão.",ja_saiu:"Esse pedido já saiu. Para desfazer, use Voltar na tela Entregas.",pedido_andou:"Esse pedido já mudou em outra tela. Atualizei a lista, confira.",cliente_nao_existe:"Cliente não encontrado.",forma_invalida:"Escolha a forma de pagamento.",nenhum_pedido:"Marque pelo menos um pedido.",pedido_mudou:"Algum pedido já foi pago ou mudou. Recarreguei a lista, confira e tente de novo.",acerto_nao_existe:"Acerto não encontrado.",ja_desfeito:"Esse acerto já foi desfeito.",valor_invalido:"Valor inválido. Confira e tente de novo.",chave_invalida:"Opção desconhecida.",nome_vazio:"Escreva o nome do cliente (pelo menos 2 letras).",telefone_invalido:"Não consegui usar esse telefone para cadastrar.",texto_invalido:"Escreva uma mensagem de até 1500 letras.",envio_falhou:"Não consegui confirmar o envio. Confira na conversa ou no WhatsApp antes de enviar de novo.",enviando:"Essa mensagem ainda está sendo enviada. Aguarde um instante.",sem_conversa:"Não achei o telefone dessa conversa. Use Abrir no WhatsApp.",dados_invalidos:"Não consegui enviar para essa conversa."};
 function gerE(){return S.ger||(S.ger={tela:"menu",modo:"clientes",tr:null,pd:null,pdData:"",pdF:"todos",cl:null,busca:"",cli:null,sel:{},forma:"PIX",obs:"",conf:false,confDes:0,rel:null,dias:14,msg:"",erro:"",carr:false})}
 var gerTimer=null;
 function gerPara(){if(gerTimer){clearInterval(gerTimer);gerTimer=null}}
@@ -809,6 +813,7 @@ function gerIr(t,modo){
  else if(t==="itens"){S.ac=S.ac||{};S.ac.sub="itens";aiCarrega()}
  else if(t==="cozinha"){cozEntra()}
  else if(t==="entregas"){entEntra()}
+ else if(t==="motoboys"){motoEntra()}
  else if(t==="tempo"){gerTempo();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="tempo")gerTempo(true);else gerPara()},30000)}
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="atendimento"){var aa=gerAtEstado();aa.tel8="";aa.conv=null;aa.busca="";aa.l=null;gerAtend();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000)}
@@ -883,6 +888,7 @@ function gerNum(n,rot,cor){var t=String(n),fs=t.length>9?15:t.length>6?18:t.leng
 
 var GER_ICO={
  entregas:'<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+ motoboys:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6"/>',
  cozinha:'<path d="M6 13.8A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V20H6z"/><path d="M6 16.5h12"/>',
  cardapio:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/>',
  itens:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
@@ -895,7 +901,7 @@ var GER_ICO={
  relatorios:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'};
 function gerIco(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:#f6eaec;margin-bottom:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b2832" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(GER_ICO[n]||"")+'</svg></span>'}
 function vGerMenu(){
- var it=[["cozinha","Cozinha"],["entregas","Entregas"],["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["atendimento","Atendimento"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
+ var it=[["entregas","Entregas"],["motoboys","Motoboys"],["cardapio","Cardápio do dia"],["itens","Itens e preços"],["tempo","Tempo real"],["pedidos","Pedidos do dia"],["atendimento","Atendimento"],["clientes","Clientes"],["acerto","Acerto"],["relatorios","Relatórios"],["config","Configurações"]];
  var h='<div class="pad"><h2>Gerencial</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
  it.forEach(function(x){h+='<button onclick="gerIr(\''+(x[0]==="acerto"?"clientes":x[0])+'\''+(x[0]==="acerto"?",\'acerto\'":"")+')" style="padding:16px 8px 14px;border:1px solid #e3d5d8;border-radius:14px;background:#fff;font-size:15px;color:#6b2832;font-weight:bold;box-shadow:0 1px 2px rgba(107,40,50,.08);position:relative">'+(x[0]==="atendimento"?atbHtml():"")+gerIco(x[0])+'<div>'+x[1]+'</div></button>'});
  h+='</div>';
@@ -1421,7 +1427,7 @@ function vGerCozinha(){
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p><button class="btn sec" onclick="cozLe(false)">Tentar de novo</button></div>';
  var on=r.aviso_ativo;
  h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"cozChave(false)":"cozPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
- if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada PRONTA, SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="cozChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="cozPergunta(false)">Cancelar</button></div></div>';
+ if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="cozChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="cozPergunta(false)">Cancelar</button></div></div>';
  var pr=r.preparar||[],pt=r.prontas||[];
  h+='<div class="coz-ab"><button class="'+(c.aba==="preparar"?"on":"")+'" onclick="cozAba(\'preparar\')">A preparar ('+pr.length+')</button><button class="'+(c.aba==="prontas"?"on":"")+'" onclick="cozAba(\'prontas\')">Prontas ('+pt.length+')</button></div>';
  h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
@@ -1432,10 +1438,29 @@ function vGerCozinha(){
  l.forEach(function(p){h+=cozCartao(p,c.aba==="prontas")});
  if(c.u&&Date.now()<c.u.fim)h+='<div class="coz-barra"><span id="cozbt">'+esc(cozTxtBarra(c.u))+'</span><button onclick="cozDesfaz('+c.u.id+',\''+String(c.u.n).replace(/[^0-9-]/g,"")+'\')">Desfazer</button></div>';
  return h+'</div>'}
+/* ===== GERENCIAL > Motoboys (SQL 64): cadastro de quem entrega; eles só veem o card Entregas ===== */
+function motoE(){var g=gerE();return g.mt||(g.mt={l:null,nome:"",tel:""})}
+function motoEntra(){var m=motoE();m.l=null;m.nome="";m.tel="";motoLe()}
+function motoLe(){gerPost("gerencial-motoboys",{acao:"listar"},function(r){motoE().l=r.lista||[]},true)}
+function motoCria(){var m=motoE(),g=gerE();g.msg="";
+ gerPost("gerencial-motoboys",{acao:"criar",nome:m.nome,tel:m.tel},function(r){m.nome="";m.tel="";g.msg="Motoboy cadastrado. Ele entra no app com o telefone e o código do WhatsApp.";motoLe()})}
+function motoMuda(id,acao){var g=gerE();g.msg="";gerPost("gerencial-motoboys",{acao:acao,id:id},function(r){g.msg=acao==="ativar"?"Motoboy ativado.":"Motoboy desativado. Ele não consegue mais usar o app.";motoLe()})}
+function vGerMotoboys(){
+ var g=gerE(),m=motoE(),h='<div class="pad" style="padding-bottom:70px">'+gerVoltar()+'<h2>🏍️ Motoboys</h2>'+gerAviso();
+ h+='<div class="box"><b>Cadastrar motoboy</b><div class="peq" style="margin:4px 0 10px">Ele entra no app com o telefone e o código do WhatsApp e só vê o card Entregas.</div>'
+  +'<input placeholder="Nome" value="'+esc(m.nome)+'" oninput="motoE().nome=this.value">'
+  +'<input type="tel" inputmode="tel" placeholder="Telefone com DDD" value="'+esc(m.tel)+'" oninput="motoE().tel=this.value" style="margin-top:8px">'
+  +'<button class="btn" style="margin-top:10px" onclick="motoCria()">Cadastrar motoboy</button></div>';
+ if(!m.l)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
+ if(!m.l.length)h+='<p class="peq" style="text-align:center;margin-top:18px">Nenhum motoboy cadastrado ainda.</p>';
+ m.l.forEach(function(x){
+  h+='<div class="box" style="display:flex;justify-content:space-between;align-items:center;gap:10px'+(x.ativo?'':';opacity:.6')+'"><div><b>'+esc(x.nome)+'</b><div class="peq">'+esc(gerTel(x.tel))+(x.ativo?'':' · desativado')+'</div></div>'
+   +'<button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="motoMuda('+Number(x.id)+',\''+(x.ativo?"desativar":"ativar")+'\')">'+(x.ativo?"Desativar":"Ativar")+'</button></div>'});
+ return h+'</div>'}
 /* ===== GERENCIAL > Entregas (fase 2): para sair / na rua / retirada / entregues ===== */
 var ENT_REL=null;
 function entE(){var g=gerE();return g.ent||(g.ent={d:null,aba:"para_sair",vistos:null,u:null,env:{},sel:{},liga:false,fila:false})}
-function entAqui(){return S.view==="admin"&&!!S.admin&&gerE().tela==="entregas"}
+function entAqui(){return S.view==="admin"&&(!!S.admin||!!S.moto)&&gerE().tela==="entregas"}
 function entEntra(){
  var c=entE();c.d=null;c.aba="para_sair";c.vistos=null;c.u=null;c.env={};c.sel={};c.liga=false;c.fila=false;
  try{var A=window.AudioContext||window.webkitAudioContext;if(A){COZ_SOM=COZ_SOM||new A();COZ_SOM.resume()}}catch(e){}
@@ -1508,24 +1533,24 @@ function entCartao(p,aba){
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
  var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"};
  var a=p.saiu_hora||p.chamado_hora?av[p.aviso2]:av[p.aviso];
- h+='<div class="peq" style="margin-top:6px">Pronta às '+esc(p.pronta_hora||"")+(p.saiu_hora?' · saiu às '+esc(p.saiu_hora):'')+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
+ h+='<div class="peq" style="margin-top:6px">Foi para a cozinha às '+esc(p.hora||"")+(p.saiu_hora?' · saiu às '+esc(p.saiu_hora):'')+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
  function b(rot,acao,cls){return '<button class="coz-b'+(cls?' '+cls:'')+'"'+d+' onclick="entUm(\''+acao+'\','+id+')">'+rot+'</button>'}
- if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"?b("PODE VIR BUSCAR","buscar","alt"):'');
+ if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"&&!(S.moto&&!S.admin)?b("PODE VIR BUSCAR","buscar","alt"):'');
  else if(aba==="na_rua")h+=b("ENTREGUE ✅","entregue")+b("Voltar","voltar","sec");
  else if(aba==="retirada")h+=b("RETIRADO ✅","entregue")+(p.chamado_hora?b("Voltar","voltar","sec"):'');
  else h+=b("Voltar","voltar","sec");
  return h+'</div></div>'}
 function vGerEntregas(){
- var g=gerE(),c=entE(),r=c.d,h='<div class="pad" style="padding-bottom:90px">'+gerVoltar()+'<h2>🛵 Entregas</h2>'+gerAviso();
+ var g=gerE(),c=entE(),r=c.d,h='<div class="pad" style="padding-bottom:90px">'+(S.moto&&!S.admin?'':gerVoltar())+'<h2>🛵 Entregas</h2>'+gerAviso();
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p><button class="btn sec" onclick="entLe(false)">Tentar de novo</button></div>';
  if(!r.para_sair)return h+'<div class="aviso">Falta rodar o SQL 48 no banco para esta tela funcionar.</div></div>';
  var on=r.aviso_ativo;
- h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"entChave(false)":"entPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
- if(c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada PRONTA, SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="entChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="entPergunta(false)">Cancelar</button></div></div>';
- h+='<div class="coz-ab q">'+[["para_sair","Para sair"],["na_rua","Na rua"],["retirada","Retirada"],["entregues","Entregues"]].map(function(a){return '<button class="'+(c.aba===a[0]?"on":"")+'" onclick="entAba(\''+a[0]+'\')">'+a[1]+' ('+(r[a[0]]||[]).length+')</button>'}).join("")+'</div>';
+if(!(S.moto&&!S.admin))h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"entChave(false)":"entPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
+ if(!(S.moto&&!S.admin)&&c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="entChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="entPergunta(false)">Cancelar</button></div></div>';
+ h+='<div class="coz-ab q">'+[["para_sair","Para sair"],["na_rua","Na rua"],["retirada","Retirada"],["entregues","Entregues"]].filter(function(a){return !(S.moto&&!S.admin&&a[0]==="retirada")}).map(function(a){return '<button class="'+(c.aba===a[0]?"on":"")+'" onclick="entAba(\''+a[0]+'\')">'+a[1]+' ('+(r[a[0]]||[]).length+')</button>'}).join("")+'</div>';
  h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
  var l=r[c.aba]||[];
- if(!l.length)h+='<p class="peq" style="text-align:center;margin-top:24px">'+{para_sair:"Nenhum pedido pronto esperando para sair.",na_rua:"Nenhum pedido na rua.",retirada:"Nenhum pedido esperando retirada.",entregues:"Nada entregue ainda hoje."}[c.aba]+'</p>';
+ if(!l.length)h+='<p class="peq" style="text-align:center;margin-top:24px">'+{para_sair:"Nenhum pedido esperando para sair.",na_rua:"Nenhum pedido na rua.",retirada:"Nenhum pedido esperando retirada.",entregues:"Nada entregue ainda hoje."}[c.aba]+'</p>';
  l.forEach(function(p){h+=entCartao(p,c.aba)});
  var q=l.filter(function(p){return c.sel[p.id]}).length;
  if(q)h+='<div class="coz-barra"><span>'+q+(q===1?" marcado":" marcados")+'</span><button style="background:#0a7a3d;color:#fff"'+(c.fila?' disabled':'')+' onclick="entVarios(\''+(c.aba==="na_rua"?"entregue":"saiu")+'\')">'+(c.aba==="na_rua"?"ENTREGUE ":"SAIU com ")+(q===1?"o marcado":"os "+q)+'</button></div>';
@@ -1534,11 +1559,13 @@ function vGerEntregas(){
 function entChave(v){var c=entE();c.liga=false;gerPost("gerencial-cozinha-acao",{acao:"chave",ativo:v},function(r){if(c.d)c.d.aviso_ativo=r.aviso_ativo;gerE().msg=r.aviso_ativo?"Aviso ao cliente LIGADO.":"Aviso ao cliente desligado."},true)}
 function entPergunta(v){entE().liga=v;render()}
 function vAdmin(){
+ if(S.moto&&!S.admin)return vGerEntregas();
  var g=gerE(),t=g.tela;
  if(t==="menu")return vGerMenu();
  if(t==="cardapio"||t==="itens")return '<div class="pad" style="padding-bottom:0">'+gerVoltar()+'</div>'+vAdCard();
  if(t==="cozinha")return vGerCozinha();
  if(t==="entregas")return vGerEntregas();
+ if(t==="motoboys")return vGerMotoboys();
  if(t==="tempo")return vGerTempo();
  if(t==="pedidos")return vGerPedidos();
  if(t==="atendimento")return vGerAtend();
