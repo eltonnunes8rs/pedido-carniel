@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1568,7 +1568,7 @@ function entCartao(p,aba){
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
  var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"};
  var a=p.saiu_hora||p.chamado_hora?av[p.aviso2]:av[p.aviso];
- h+='<div class="peq" style="margin-top:6px">Foi para a cozinha às '+esc(p.hora||"")+(p.saiu_hora?' · saiu às '+esc(p.saiu_hora):'')+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
+ h+='<div class="peq" style="margin-top:6px">Foi para a cozinha às '+esc(p.hora||"")+(p.saiu_hora&&p.saiu_por&&p.entregue_hora===p.saiu_hora?' · saiu e entregue às '+esc(p.saiu_hora)+' por '+esc(p.saiu_por):(p.saiu_hora?' · saiu às '+esc(p.saiu_hora)+(p.saiu_por?' por '+esc(p.saiu_por):''):''))+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora&&!(p.saiu_hora&&p.saiu_por&&p.entregue_hora===p.saiu_hora)?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora)+(p.entregue_por?' por '+esc(p.entregue_por):''):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
  function b(rot,acao,cls){return '<button class="coz-b'+(cls?' '+cls:'')+'"'+d+' onclick="entUm(\''+acao+'\','+id+')">'+rot+'</button>'}
  if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"&&!(S.moto&&!S.admin)?b("PODE VIR BUSCAR","buscar","alt"):'');
  else if(aba==="na_rua")h+=b("ENTREGUE ✅","entregue")+b("Voltar","voltar","sec");
@@ -1582,7 +1582,7 @@ function vGerEntregas(){
  var on=r.aviso_ativo;
 if(!(S.moto&&!S.admin))h+='<div class="box" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px;'+(on?'background:#dff5e6;border-color:#0a7a3d':'background:#f4f4f4')+'"><span>Aviso ao cliente: <b>'+(on?"LIGADO":"DESLIGADO")+'</b></span><button class="rm" style="padding:8px 12px;border:1px solid #6b2832;border-radius:8px;font-weight:bold" onclick="'+(on?"entChave(false)":"entPergunta(true)")+'">'+(on?"Desligar":"Ligar")+'</button></div>';
  if(!(S.moto&&!S.admin)&&c.liga&&!on)h+='<div class="box"><b>Ligar o aviso?</b><div class="peq" style="margin:6px 0 10px">A cada SAIU ou PODE VIR BUSCAR, o cliente recebe uma mensagem no WhatsApp cerca de 1 minuto depois.</div><div style="display:flex;gap:8px"><button class="rm" style="flex:1;padding:10px;border:1px solid #6b2832;border-radius:10px;font-weight:bold" onclick="entChave(true)">Sim, ligar</button><button class="rm" style="flex:1;padding:10px;border:1px solid #ddd;border-radius:10px" onclick="entPergunta(false)">Cancelar</button></div></div>';
- h+='<div class="coz-ab q">'+[["para_sair","Para sair"],["na_rua","Na rua"],["retirada","Retirada"],["entregues","Entregues"]].filter(function(a){return !(S.moto&&!S.admin&&a[0]==="retirada")}).map(function(a){return '<button class="'+(c.aba===a[0]?"on":"")+'" onclick="entAba(\''+a[0]+'\')">'+a[1]+' ('+(r[a[0]]||[]).length+')</button>'}).join("")+'</div>';
+ h+='<div class="coz-ab q">'+[["para_sair","Para sair"],["na_rua","Na rua"],["retirada","Retirada"],["entregues","Entregues"]].filter(function(a){var m=S.moto&&!S.admin;if(m&&(a[0]==="retirada"||a[0]==="entregues"))return false;if(a[0]==="na_rua"&&!(r.na_rua||[]).length&&c.aba!=="na_rua")return false;return true}).map(function(a){return '<button class="'+(c.aba===a[0]?"on":"")+'" onclick="entAba(\''+a[0]+'\')">'+a[1]+' ('+(r[a[0]]||[]).length+')</button>'}).join("")+'</div>';
  h+='<div class="peq">Atualizado às '+esc(r.hora)+' · atualiza sozinho a cada 15 s</div>';
  var l=r[c.aba]||[];
  if(!l.length)h+='<p class="peq" style="text-align:center;margin-top:24px">'+{para_sair:"Nenhum pedido esperando para sair.",na_rua:"Nenhum pedido na rua.",retirada:"Nenhum pedido esperando retirada.",entregues:"Nada entregue ainda hoje."}[c.aba]+'</p>';
