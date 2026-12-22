@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.4";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1082,7 +1082,7 @@ function gerRoboCod(txt,c){
   else{var w=rest.split(/\s+/)[0];if(pn&&gerRoboNorm(w.replace(/[:\-]+$/,""))===pn)rest=rest.slice(w.length)}
   rest=rest.replace(/^[\s:\-]+/,"");if(!rest)return txt;
   if(multi&&extra)rest+=" - "+extra;
-  return m[1]+" "+Number(c.cliente_id)+": "+rest
+  return "Pedidos "+Number(c.cliente_id)+": "+rest
  }catch(e){return txt}}
 /* "valor 28" dentro da conversa: o app completa com o número do pedido de hoje do cliente (se houver só um) */
 function gerRoboValor(txt,c){
@@ -1095,15 +1095,57 @@ function gerRoboValor(txt,c){
   if(L.length>1)return{erro:"Este cliente tem "+L.length+" pedidos hoje (nº "+L.map(function(p){return p.n}).join(", ")+"). Escreva: valor <nº do pedido> "+m[1].trim()};
   return{txt:"valor "+L[0].n+" "+m[1].trim()}
  }catch(e){return{txt:txt}}}
+/* Só valem na conversa do cliente: Pedido(s), Valor, Frete, Entrega, Retira, Cancelar, Reimprime, Pago. O número do pedido o app completa (pedido de hoje do cliente). */
+function gerRoboComando(txt,c){
+ try{
+  var t=String(txt||"").trim(),pal=gerRoboNorm(t.split(/\s+/)[0]).replace(/[^a-z]/g,""),resto=t.replace(/^\S+\s*/,"").trim();
+  if(/^nao\s+pago\b/.test(gerRoboNorm(t))){pal="naopago";resto=t.replace(/^\S+\s+\S+\s*/,"").trim()}
+  var OK="Aqui só valem: Pedidos, Valor, Frete, Entrega, Retira, Cancelar, Reimprime e Pago.";
+  if(pal==="pedido"||pal==="pedidos")return{txt:gerRoboCod(t,c)};
+  var cmd={valor:"valor",frete:"frete",entrega:"entrega",retira:"retira",retirada:"retira",cancelar:"cancelar",cancela:"cancelar",reimprime:"reimprimir",reimprimir:"reimprimir",imprime:"reimprimir",pago:"pago",naopago:"naopago"}[pal];
+  if(!cmd)return{erro:OK};
+  if(!c||!c.cliente_id)return{erro:"Abra a conversa de um cliente cadastrado para usar este comando."};
+  var a=gerAtEstado();
+  if(!a.ped||a.ped.t8!==a.tel8)return{erro:"Carregando os pedidos do cliente. Tente de novo em 2 segundos."};
+  var L=a.ped.L.filter(function(p){return String(p.cliente_id)===String(c.cliente_id)&&p.status!=="CANCELADO"&&p.n!=null});
+  if(!L.length)return{erro:"Este cliente não tem pedido hoje."};
+  var tk=resto?resto.split(/\s+/):[],ped=null,args=resto;
+  var num=tk.length&&/^\d+$/.test(tk[0])?Number(tk[0]):null;
+  var temNum=function(n){return L.filter(function(p){return p.n===n})[0]};
+  if(cmd==="valor"||cmd==="frete"){
+   if(tk.length>=2&&num!==null&&temNum(num)){ped=temNum(num);args=tk.slice(1).join(" ")}
+   else if(tk.length===1){args=tk[0]}
+   else if(tk.length>=2&&num!==null)return{erro:"O pedido nº "+num+" não é deste cliente hoje."};
+   else return{erro:"Escreva: "+cmd+" 28"}
+   if(!/^(r\$\s*)?\d+([.,]\d{1,2})?$/i.test(args))return{erro:"Escreva: "+cmd+" 28"}
+  }else if(num!==null&&temNum(num)){ped=temNum(num);args=tk.slice(1).join(" ")}
+  else if(num!==null)return{erro:"O pedido nº "+num+" não é deste cliente hoje."};
+  if(!ped){
+   if(L.length>1)return{erro:"Este cliente tem "+L.length+" pedidos hoje (nº "+L.map(function(p){return p.n}).join(", ")+"). Escreva o número: "+cmd+" "+L[0].n+(args?" "+args:"")};
+   ped=L[0]}
+  if(cmd==="entrega"||cmd==="retira")return{tipo:cmd==="entrega"?"ENTREGA":"RETIRADA",pedido_id:ped.id,n:ped.n};
+  var base={valor:"valor",frete:"frete",cancelar:"cancelar",reimprimir:"reimprimir",pago:"pago",naopago:"não pago"}[cmd];
+  return{txt:base+" "+ped.n+(args?" "+args:"")}
+ }catch(e){return{erro:"Não entendi o comando."}}}
 function gerRoboEnvia(){
  var a=gerAtEstado(),t8=a.tel8,e=document.getElementById("gatrobo"),txt=String(e?e.value:"").trim();
  if(a.enviando)return;
  a.roboMsg=null;
  if(!txt){a.roboMsg={t8:t8,m:"Escreva o comando."};render();return}
  gerRoboRasc(txt);
- var cv=a.conv&&a.conv.tel8===t8?a.conv:null,vr=gerRoboValor(txt,cv);
+ var cv=a.conv&&a.conv.tel8===t8?a.conv:null,vr=gerRoboComando(txt,cv);
  if(vr.erro){a.roboMsg={t8:t8,m:vr.erro};render();return}
- txt=gerRoboCod(vr.txt,cv);
+ if(vr.tipo){
+  a.enviando="ROBO:"+t8;gerRoboRedesenha();
+  post("gerencial-pedido-tipo",{token:S.token,pedido_id:vr.pedido_id,tipo:vr.tipo}).then(function(r){
+   a.enviando="";
+   if(gerExpirou(r))return;
+   if(!r||!r.ok){a.roboMsg={t8:t8,m:r&&r.erro==="pedido_nao_encontrado"?"Pedido não encontrado (só vale para pedido de hoje).":"Não consegui mudar. Nada foi alterado."}}
+   else{if(a.rascRobo)delete a.rascRobo[t8];a.roboMsg={t8:t8,m:"Pedido nº "+vr.n+" marcado como "+(vr.tipo==="ENTREGA"?"ENTREGA":"RETIRADA")+"."};a.ped=null;gerAtPed(t8)}
+   gerRoboRedesenha()
+  }).catch(function(){a.enviando="";a.roboMsg={t8:t8,m:"Não consegui falar com o servidor."};gerRoboRedesenha()});
+  return}
+ txt=vr.txt;
  if(!a.envR||a.envR.t8!==t8||a.envR.txt!==txt)a.envR={t8:t8,txt:txt,id:gerAtNovoId()};
  var id=a.envR.id,antes={};
  a.enviando="ROBO:"+t8;gerRoboRedesenha();
@@ -1122,8 +1164,8 @@ function gerTextoWa(t){return esc(t).replace(/\*([^*\n]+)\*/g,"<b>$1</b>").repla
 function gerRoboCaixa(c){
  var a=gerAtEstado(),t8=a.tel8,indo=a.enviando==="ROBO:"+t8,m=a.roboMsg&&a.roboMsg.t8===t8?a.roboMsg:null,u=a.rb&&a.rb[t8];
  var h='<div class="box" style="margin-top:12px;padding:0;overflow:hidden;border:2px solid #2d4466;background:#e9eef7">'
-  +'<div style="background:#2d4466;color:#fff;padding:9px 12px"><b>COMANDO PARA O ROBÔ</b><div style="font-size:12px;opacity:.85">Lançar ou alterar pedido, frete, valor… O cliente não vê.</div></div><div style="padding:10px 12px">'
-  +'<textarea id="gatrobo" rows="2" maxlength="1500" placeholder="'+esc("Ex.: Pedidos 1 m")+'" style="width:100%;box-sizing:border-box;font:inherit;font-family:monospace;padding:10px;background:#fff;border:2px solid #8fa3c4;border-radius:6px;margin:0 0 6px;resize:vertical" oninput="gerRoboRasc(this.value)"'+(indo?" disabled":"")+'>'+esc((a.rascRobo&&a.rascRobo[t8])||"")+'</textarea>'
+  +'<div style="background:#2d4466;color:#fff;padding:9px 12px"><b>COMANDO PARA O ROBÔ</b><div style="font-size:12px;opacity:.85">Pedidos, valor, frete, entrega, retira, cancelar, reimprime, pago. O cliente não vê.</div></div><div style="padding:10px 12px">'
+  +'<textarea id="gatrobo" rows="2" maxlength="1500" placeholder="'+esc("Ex.: Pedidos 1 m  ·  valor 28  ·  entrega  ·  retira  ·  cancelar")+'" style="width:100%;box-sizing:border-box;font:inherit;font-family:monospace;padding:10px;background:#fff;border:2px solid #8fa3c4;border-radius:6px;margin:0 0 6px;resize:vertical" oninput="gerRoboRasc(this.value)"'+(indo?" disabled":"")+'>'+esc((a.rascRobo&&a.rascRobo[t8])||"")+'</textarea>'
   +'<button class="btn" style="margin-top:0;background:#2d4466;border-color:#2d4466" onclick="gerRoboEnvia()"'+(a.enviando?" disabled":"")+'>'+(indo?"Enviando…":"Enviar ao robô")+'</button>';
  if(m)h+='<div class="peq" style="color:#b02a37;font-weight:bold">'+esc(m.m)+'</div>';
  if(u)h+=gerRoboTarja(u);
