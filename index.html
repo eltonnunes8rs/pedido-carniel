@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1449,7 +1449,7 @@ function cozRelogio(){
  if(Date.now()>=u.fim){cozE().u=null;render();return}
  if(e)e.textContent=cozTxtBarra(u)}
 function cozCartao(p,pronta){
- var c=cozE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['SEM INFORMAÇÃO','#eee','#555'];
+ var c=cozE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['ENTREGA OU RETIRADA','#eee','#555'];
  var n=p.n!=null?p.n:"-",h='<div class="coz-c"><div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+(p.impresso===false?'<span class="coz-tag" style="background:#e5262f;color:#fff">NÃO IMPRESSO</span>':'')+'</div>';
  (p.itens||[]).forEach(function(i){h+='<div class="coz-i">'+esc(i)+'</div>'});
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
@@ -1561,7 +1561,7 @@ function entPagto(p,rua){
  if(p.forma==="PIX")return ["PIX "+v+" · conferir se pagou","#0b4ea2"];
  return ["Pagamento não informado"+(v?" · "+v:""),"#555"]}
 function entCartao(p,aba){
- var c=entE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['SEM INFORMAÇÃO','#eee','#555'];
+ var c=entE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['ENTREGA OU RETIRADA','#eee','#555'];
  var n=p.n!=null?p.n:"-",d=c.env[p.id]||c.fila?' disabled':'',id=Number(p.id),h='<div class="coz-c ent">';
  if(aba==="para_sair"||aba==="na_rua")h+='<input type="checkbox" class="ent-sel" aria-label="Marcar o pedido '+esc(n)+'"'+(c.sel[p.id]?' checked':'')+' onchange="entMarca('+id+',this.checked)">';
  h+='<div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+'</div>';
