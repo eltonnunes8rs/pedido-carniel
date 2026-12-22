@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.5";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -604,7 +604,7 @@ var AT_N=0;
 function atbTxt(){return AT_N>99?"99+":String(AT_N)}
 function atbHtml(){return '<span class="atb" aria-label="conversas esperando resposta"'+(AT_N>0?'':' style="display:none"')+'>'+atbTxt()+'</span>'}
 function atbPoe(n){n=Number(n)||0;if(n===AT_N)return;AT_N=n;
- Array.prototype.forEach.call(document.querySelectorAll(".atb"),function(e){e.textContent=atbTxt();e.style.display=AT_N>0?"":"none"})}
+ Array.prototype.forEach.call(document.querySelectorAll(".atb:not(.ntb)"),function(e){e.textContent=atbTxt();e.style.display=AT_N>0?"":"none"})}
 /* Bolinha das Notas: anotações para o caixa ainda não resolvidas */
 var NT_N=0;
 function ntbHtml(){return '<span class="atb ntb" aria-label="notas sem resolver"'+(NT_N>0?'':' style="display:none"')+'>'+(NT_N>99?"99+":NT_N)+'</span>'}
