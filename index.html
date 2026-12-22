@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-21.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1494,13 +1494,15 @@ function vGerMotoboys(){
 var ENT_REL=null;
 function entE(){var g=gerE();return g.ent||(g.ent={d:null,aba:"para_sair",vistos:null,u:null,env:{},sel:{},liga:false,fila:false})}
 function entAqui(){return S.view==="admin"&&(!!S.admin||!!S.moto)&&gerE().tela==="entregas"}
+/* v2026-12-22.1: com caixinha marcada a lista não se atualiza sozinha, para não mexer na tela enquanto o motoboy escolhe */
+function entMarcando(){var c=entE();return !c.fila&&Object.keys(c.sel||{}).length>0}
 function entEntra(){
  var c=entE();c.d=null;c.aba="para_sair";c.vistos=null;c.u=null;c.env={};c.sel={};c.liga=false;c.fila=false;
  try{var A=window.AudioContext||window.webkitAudioContext;if(A){COZ_SOM=COZ_SOM||new A();COZ_SOM.resume()}}catch(e){}
  cozTela();entLe(false);
- gerTimer=setInterval(function(){if(entAqui())entLe(true);else gerPara()},15000);
+ gerTimer=setInterval(function(){if(entAqui()){if(!entMarcando())entLe(true)}else gerPara()},15000);
  if(!ENT_REL)ENT_REL=setInterval(entRelogio,1000)}
-document.addEventListener("visibilitychange",function(){try{if(!document.hidden&&entAqui()){cozTela();entLe(true)}}catch(e){}});
+document.addEventListener("visibilitychange",function(){try{if(!document.hidden&&entAqui()){cozTela();if(!entMarcando())entLe(true)}}catch(e){}});
 function entLe(sil){gerPost("gerencial-cozinha",{},function(r){
  var c=entE(),novo=false,v={};
  (r.para_sair||[]).concat(r.retirada||[]).forEach(function(p){if(c.vistos&&!c.vistos[p.id])novo=true;v[p.id]=1});
