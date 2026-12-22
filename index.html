@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.6";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-22.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -826,7 +826,7 @@ function gerIr(t,modo){
  else if(t==="pedidos")gerPedidos(g.pdData);
  else if(t==="atendimento"){var aa=gerAtEstado();aa.tel8="";aa.conv=null;aa.busca="";aa.l=null;gerAtend();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="atendimento")gerAtTick();else gerPara()},30000)}
  else if(t==="notas"){gerNotas();gerTimer=setInterval(function(){if(S.view==="admin"&&gerE().tela==="notas")gerNotas(true);else gerPara()},30000)}
- else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.cad=null;g.voltaAt=false;g.ednome=false;g.busca="";gerClientes("")}
+ else if(t==="clientes"){g.modo=modo||"clientes";g.cli=null;g.cad=null;g.voltaAt=false;g.ednome=false;g.busca="";g.clN=40;gerClientes("")}
  else if(t==="relatorios")gerRel(g.dias);
  else if(t==="config")gerConfig();
  render();window.scrollTo(0,0)}
@@ -841,7 +841,8 @@ function gerPedValor(id){
   g.msg="Valor salvo: "+brl(Number(r.valor_total))+(r.avisado?". O cliente foi avisado no WhatsApp.":".")+(r.ja_pago?" Atenção: esse pedido já estava marcado como pago.":"")},true)}
 function gerPedidos(d){var g=gerE();g.pdData=d||"";gerPost("gerencial-pedidos-dia",{data:g.pdData},function(r){g.pd=r;g.pdData=r.data||g.pdData})}
 function gerFiltro(f){gerE().pdF=f;render()}
-function gerClientes(b){var g=gerE();g.busca=b||"";gerPost("gerencial-clientes",{busca:g.busca},function(r){g.cl=r})}
+function gerMaisCli(){var g=gerE();g.clN=(g.clN||40)+20;render()}
+function gerClientes(b){var g=gerE();if((b||"")!==(g.busca||""))g.clN=40;g.busca=b||"";gerPost("gerencial-clientes",{busca:g.busca},function(r){g.cl=r})}
 function gerBusca(){var e=document.getElementById("gbusca");gerClientes(e?e.value:"")}
 function gerAbreCli(id,aviso){
  var g=gerE();g.msg="";g.conf=false;g.confDes=0;g.tela="clientes";g.sel={};
@@ -1344,10 +1345,12 @@ function vGerClientes(){
  if(!r)return h+'<p class="peq">'+(g.carr?"Carregando…":"Sem dados.")+'</p></div>';
  if(r.devedores)h+='<div class="box" style="background:#fff8e6"><b>Em aberto no convênio: '+brl(Number(r.total_aberto))+'</b><div class="peq">'+r.qtd_devedores+(r.qtd_devedores===1?" cliente":" clientes")+' · toque num cliente para ver o histórico e dar baixa</div></div>';
  else h+='<div class="peq">'+(r.clientes||[]).length+' resultado(s)</div>';
- (r.clientes||[]).forEach(function(c){
+ var vis=g.clN||40,todos=r.clientes||[];
+ todos.slice(0,vis).forEach(function(c){
   h+='<div class="box" style="margin:8px 0;padding:10px" onclick="gerAbreCli('+c.id+')"><div class="linha" style="padding:0"><b>'+esc(c.nome)+'</b>'+(c.aberto_v>0?'<b style="color:#b02a37">'+brl(Number(c.aberto_v))+'</b>':'<span class="peq">sem pendência</span>')+'</div>'
    +'<div class="peq">'+esc(gerTel(c.tel))+(c.convenio?' · convênio':'')+(c.aberto_n>0?' · '+c.aberto_n+(c.aberto_n===1?" pedido":" pedidos")+' desde '+gerData(c.desde):'')+(c.ultimo?' · último pedido '+gerData(c.ultimo):'')+'</div></div>'});
- if(!(r.clientes||[]).length)h+='<p class="peq">'+(r.devedores?"Ninguém devendo.":"Nenhum cliente encontrado.")+'</p>';
+ if(todos.length>vis)h+='<button class="btn sec" onclick="gerMaisCli()">Mostrar mais '+Math.min(20,todos.length-vis)+'</button><p class="peq" style="text-align:center">'+vis+' de '+todos.length+'</p>';
+ if(!todos.length)h+='<p class="peq">'+(r.devedores?"Ninguém devendo.":"Nenhum cliente encontrado.")+'</p>';
  return h+'</div>'}
 
 function vGerCliente(){
