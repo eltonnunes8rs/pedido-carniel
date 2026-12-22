@@ -1072,13 +1072,16 @@ function gerRoboNorm(x){return String(x||"").normalize("NFD").replace(/[\u0300-\
 /* Pedido/Pedidos digitado dentro da conversa de um cliente cadastrado: o app troca o nome pelo código do cliente, para o pedido ficar vinculado a ele */
 function gerRoboCod(txt,c){
  try{
-  if(!c||!c.cliente_id||/\n/.test(txt))return txt;
-  var m=txt.match(/^\s*(pedidos?)\s+([\s\S]+)$/i);if(!m)return txt;
+  if(!c||!c.cliente_id)return txt;
+  var m=txt.match(/^\s*(pedidos?)[ \t]+([\s\S]+)$/i);if(!m)return txt;
   var rest=m[2].trim();if(/^\d+\s*[:\-]/.test(rest))return txt;
+  /* várias linhas dentro da conversa do cliente = um pedido só: a 1ª linha (sem o nome) e as demais viram um item único */
+  var multi=/\n/.test(rest);if(multi){var ls=rest.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);rest=ls[0];var extra=ls.slice(1).join(" / ")}
   var nm=gerRoboNorm(c.nome),pn=nm.split(/\s+/)[0],r=gerRoboNorm(rest);
   if(nm&&r.indexOf(nm)===0)rest=rest.slice(nm.length);
   else{var w=rest.split(/\s+/)[0];if(pn&&gerRoboNorm(w.replace(/[:\-]+$/,""))===pn)rest=rest.slice(w.length)}
   rest=rest.replace(/^[\s:\-]+/,"");if(!rest)return txt;
+  if(multi&&extra)rest+=" - "+extra;
   return m[1]+" "+Number(c.cliente_id)+": "+rest
  }catch(e){return txt}}
 /* "valor 28" dentro da conversa: o app completa com o número do pedido de hoje do cliente (se houver só um) */
