@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-23.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-23.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -1648,17 +1648,18 @@ function entPagto(p,rua){
 function entCartao(p,aba){
  var c=entE(),tipo=p.tipo==="ENTREGA"?['ENTREGA','#e8f1ff','#0b4ea2']:p.tipo==="RETIRADA"?['RETIRADA','#f3e9eb','#6b2832']:['ENTREGA OU RETIRADA','#eee','#555'];
  var n=p.n!=null?p.n:"-",d=c.env[p.id]||c.fila?' disabled':'',id=Number(p.id),h='<div class="coz-c ent">';
- if(aba==="para_sair"||aba==="na_rua")h+='<input type="checkbox" class="ent-sel" aria-label="Marcar o pedido '+esc(n)+'"'+(c.sel[p.id]?' checked':'')+' onchange="entMarca('+id+',this.checked)">';
+ if((aba==="para_sair"&&p.tipo!=="RETIRADA")||aba==="na_rua")h+='<input type="checkbox" class="ent-sel" aria-label="Marcar o pedido '+esc(n)+'"'+(c.sel[p.id]?' checked':'')+' onchange="entMarca('+id+',this.checked)">';
  h+='<div class="t"><div class="coz-n">Nº '+esc(n)+' · '+esc(p.cliente)+'<span class="coz-tag" style="background:'+tipo[1]+';color:'+tipo[2]+'">'+tipo[0]+'</span>'+(p.alterado?'<span class="coz-tag" style="background:#e5262f;color:#fff">ALTERADO, CONFERIR</span>':'')+'</div>';
  (p.itens||[]).forEach(function(i){h+='<div class="coz-i">'+esc(i)+'</div>'});
  if(p.tipo!=="RETIRADA"&&!p.chamado_hora){if(p.endereco)h+='<div class="ent-end">📍 '+esc(p.endereco)+'</div>';else if(p.tipo==="ENTREGA")h+='<div class="ent-end">📍 Sem endereço no pedido</div>'}
- if(aba!=="entregues"){var pg=entPagto(p,aba!=="retirada");h+='<div class="ent-pg" style="color:'+pg[1]+'">'+esc(pg[0])+'</div>'}
+ if(aba!=="entregues"){var pg=entPagto(p,aba!=="retirada"&&p.tipo!=="RETIRADA");h+='<div class="ent-pg" style="color:'+pg[1]+'">'+esc(pg[0])+'</div>'}
  if(p.obs)h+='<div class="coz-o">⚠ '+esc(p.obs)+'</div>';
  var av={ENVIADO:"cliente avisado ✓",PENDENTE:"aviso saindo…",ENVIANDO:"aviso saindo…",SEM_FONE:"sem telefone, sem aviso",DESLIGADO:"aviso desligado",ERRO:"o aviso falhou",CANCELADO:"aviso cancelado",EXPIRADO:"aviso não saiu"};
  var a=p.saiu_hora||p.chamado_hora?av[p.aviso2]:av[p.aviso];
  h+='<div class="peq" style="margin-top:6px">Foi para a cozinha às '+esc(p.hora||"")+(p.saiu_hora&&p.saiu_por&&p.entregue_hora===p.saiu_hora?' · saiu e entregue às '+esc(p.saiu_hora)+' por '+esc(p.saiu_por):(p.saiu_hora?' · saiu às '+esc(p.saiu_hora)+(p.saiu_por?' por '+esc(p.saiu_por):''):''))+(p.chamado_hora?' · chamado às '+esc(p.chamado_hora):'')+(p.entregue_hora&&!(p.saiu_hora&&p.saiu_por&&p.entregue_hora===p.saiu_hora)?' · '+(p.tipo==="RETIRADA"||p.chamado_hora?'retirado':'entregue')+' às '+esc(p.entregue_hora)+(p.entregue_por?' por '+esc(p.entregue_por):''):'')+(a&&aba!=="entregues"?' · '+a:'')+'</div></div><div class="ent-bts">';
  function b(rot,acao,cls){return '<button class="coz-b'+(cls?' '+cls:'')+'"'+d+' onclick="entUm(\''+acao+'\','+id+')">'+rot+'</button>'}
- if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"&&!(S.moto&&!S.admin)?b("PODE VIR BUSCAR","buscar","alt"):'');
+ if(aba==="para_sair"&&p.tipo==="RETIRADA")h+=b("PODE VIR BUSCAR","buscar")+b("RETIRADO ✅","entregue","sec");
+ else if(aba==="para_sair")h+=b("SAIU 🛵","saiu")+(p.tipo!=="ENTREGA"&&!(S.moto&&!S.admin)?b("PODE VIR BUSCAR","buscar","alt"):'');
  else if(aba==="na_rua")h+=b("ENTREGUE ✅","entregue")+b("Voltar","voltar","sec");
  else if(aba==="retirada")h+=b("RETIRADO ✅","entregue")+(p.chamado_hora?b("Voltar","voltar","sec"):'');
  else h+=b("Voltar","voltar","sec");
