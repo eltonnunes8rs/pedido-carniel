@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-23.2";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-23.3";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -251,10 +251,8 @@ function vHome(){
  }
  return h+vAnuncios()+vInstalar()+'<div class="peq" style="text-align:center;margin-top:18px">versão '+VERSAO+'</div></div>';
 }
-/* Carrossel de avisos da tela inicial (cartaz de Natal agora; anúncios do comércio local depois). Cada aviso tem prazo: some sozinho depois da data. */
-var ANUNCIOS=[{id:"natal",img:"natal-topo.jpg",full:"natal.jpg",ate:"2026-12-25",nome:"Encomendas de Natal",
- zaps:[["WhatsApp Restaurante","5549991680422"],["WhatsApp Rúbia","5549991116647"]],msg:"Olá! Quero fazer uma encomenda de Natal.",leg:"Toque para ver o cardápio e os preços"},
- {id:"ferias",img:"ferias-topo.jpg",full:"ferias.jpg",ate:"2027-01-17",nome:"Aviso de férias",zaps:[],leg:"Toque para ver o aviso completo"}],ANU_VISTO={};
+/* Carrossel de avisos da tela inicial (aviso de férias agora; anúncios do comércio local depois). Cada aviso tem prazo: some sozinho depois da data. */
+var ANUNCIOS=[{id:"ferias",img:"ferias-topo.jpg",full:"ferias.jpg",ate:"2027-01-17",nome:"Aviso de férias",zaps:[],leg:"Toque para ver o aviso completo"}],ANU_VISTO={};
 function anuAtivos(){var d=new Date(),hoje=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);return ANUNCIOS.filter(function(x){return (!x.de||hoje>=x.de)&&(!x.ate||hoje<=x.ate)})}
 function vAnuncios(){
  var L=anuAtivos();if(!L.length)return"";
