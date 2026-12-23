@@ -195,7 +195,7 @@ function ir(v){
 
 /* ===== TELAS ===== */
 /* ===== Versão e aviso de atualização (o app instalado confere se há versão nova) ===== */
-var VERSAO="2026-12-22.7";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
+var VERSAO="2026-12-23.1";   // MUDAR a cada publicação: é isso que faz o app instalado avisar
 var NOVA=false;
 function confereVersao(){
  if(location.protocol!=="https:")return;
@@ -768,9 +768,49 @@ function vPedidos(){
 function avancar(k){var o=["Recebido","Em preparo","Entregue"],p=S.pedidos[k];p.status=o[Math.min(2,o.indexOf(p.status)+1)];salvar();render()}
 function pesar(k){var p=S.pedidos[k];p.itens.forEach(function(i){if(i.preco==null)i.preco=30});var t=totais(p.itens,p.taxa);p.sub=t.sub;p.total=t.total;p.pend=false;salvar();render()}
 
+/* ===== BOTÃO VOLTAR DO CELULAR: sobe um nível por vez; só na tela Início o voltar sai do app (v2026-12-23.1) ===== */
+function vtTela(){
+ var v=S.view;
+ if((!ABERTO||S.bloqueado)&&(v==="menu"||v==="cart"||v==="checkout"))v="home";
+ if(S.bloqueado&&(v==="pedidos"||v==="done"))v="home";
+ if(v==="admin"&&!(S.admin||S.moto))v="home";
+ return v}
+function vtNivel(){
+ if(PESQ||STATUS!=="ok")return 0;
+ var v=vtTela(),n=0;
+ if(v==="menu"||v==="cart"||v==="pedidos"||v==="done")n=1;
+ else if(v==="checkout"||v==="login")n=2;
+ else if(v==="admin"&&S.admin){var g=gerE();n=1;
+  if(g.tela!=="menu"){n=2;
+   if(g.tela==="clientes"&&(g.cli||g.cad))n=g.voltaAt?4:3;
+   if(g.tela==="atendimento"&&gerAtEstado().tel8)n=3;}}
+ return n+(S.sheet?1:0)}
+function vtVolta(){
+ if(S.sheet){S.sheet=null;render();return}
+ var v=vtTela();
+ if(v==="admin"&&S.admin){var g=gerE();
+  if(g.tela==="menu")ir("home");
+  else if(g.tela==="clientes"&&g.cli){if(g.ednome)gerNomeCancela();else if(g.conf){g.conf=false;render()}else gerFechaCli()}
+  else if(g.tela==="clientes"&&g.cad){if(g.voltaAt)gerAtVolta();else{g.cad=null;render()}}
+  else if(g.tela==="atendimento"&&gerAtEstado().tel8)gerAtFecha();
+  else gerIr("menu");
+  return}
+ if(v==="checkout")ir("menu");
+ else if(v==="login")ir(S.volta||"checkout");
+ else ir("home");
+}
+/* uma entrada no histórico do navegador para cada nível abaixo do Início */
+function vtPos(){return (history.state&&history.state.vt)||0}
+function vtGrava(){try{var n=vtNivel(),i=vtPos();while(i<n){history.pushState({vt:++i},"");VT_SAIU=false}}catch(e){}}
+window.addEventListener("popstate",function(){
+ if(vtNivel()===0){if(vtPos()>0)history.go(-vtPos());else if(!VT_SAIU){VT_SAIU=true;history.back()}return}
+ vtVolta();
+});
+var VT_SAIU=false;
+
 /* ===== MONTAGEM ===== */
 function render(){
- recalc();salvar();
+ recalc();salvar();vtGrava();
  if(PESQ){$("#app").innerHTML=vPesquisa();$("#nav").innerHTML="";return}
  if(STATUS!=="ok"){
   var m=STATUS==="carregando"?'<h2>Carregando o cardápio…</h2><p>Só um instante.</p>':'<h2>Não consegui abrir o cardápio 😕</h2><p>Chame o restaurante pelo WhatsApp que a gente anota o seu pedido.</p><a class="btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" onclick="track(\'clicou_zap\',{de:\'falha\'})" href="https://wa.me/'+ZAP+'?text='+encodeURIComponent("Oi! Não consegui usar o app de pedidos, quero fazer um pedido.")+'">Chamar o restaurante no WhatsApp</a><button class="btn sec" style="margin-top:10px" onclick="location.href=location.pathname">Tentar de novo</button>';
